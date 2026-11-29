@@ -321,6 +321,34 @@ Every admin after the first is granted from the admin page itself
 
 ### Why it is installed this way
 
+#### 2026-11-29 — Player and admin extensions keep the `+ext` path
+
+Context: the 2026-11-26 entry below left re-expressing player-submitted and admin-source
+extensions as module plus attachment as a follow-up. They are not equivalent. An engine
+attachment (`StoryGraphAttachment`, the engine's story-graph contract, 03 §1.1) appends one choice to one host
+choice node, leading into a module whose ids are all prefixed `alias::` and which returns only
+through its endings, each mapped to a host node. A `PortableExtension`
+(`shared/campaign-extension.ts`) adds unprefixed nodes that `goto` base nodes directly, appends
+choices to any number of base nodes, adds achievements to the base campaign, and overrides base
+strings. An extension cannot be rewritten as an attachment in general.
+
+Chosen: keep both. Published content (the trusted manifest's `attachments`) composes through the
+engine and is stamped `+att`; player and admin extensions keep `mergeExtensions` and
+`deriveVersion`, stamped `+ext`, with `extensions_digest` (migration 019). This is no longer a
+follow-up.
+
+Rejected: retiring extensions now. It would change the submission format and validation, the
+admin paste and submission UI, and drop stored extension rows that have no attachment form, and
+it would remove string overrides and base achievements from player content. Adventures has no
+real users yet (the reason #26 is deferred), so nobody would benefit from the cut.
+
+Known cost, retained: two composition paths and two version stamps. `mergeExtensions` reads
+story-graph content across a boundary the engine does not contract, so an engine bump can
+change it without a type error; its tests are the guard.
+
+Revisit when player submissions see real use, or when the engine contracts a composition that
+covers string overrides and base achievements.
+
 #### 2026-11-26 — The trusted catalog composes manifest attachments; the hand-authored extension is retired
 
 Context: engine 0.15.0 (S141) contracts published extensions as a module campaign plus a
@@ -338,8 +366,7 @@ hosts share node ids, so the feed's attachment reaches the local one. `sync:camp
 `digestManifestResolution` from the package root, superseding the 2026-08-15 deep import.
 
 Not changed: player-submitted and admin-source extensions still run through `mergeExtensions`
-and `deriveVersion` (`+ext`). Re-expressing them as module plus attachment is a follow-up — it
-touches the submission schema, the migrations that store `extensionsDigest`, and the admin UI.
+and `deriveVersion` (`+ext`). They stay that way by decision; see the 2026-11-29 entry above.
 
 #### 2026-11-26 — The publisher refreshes the running catalog through a shared-secret route
 

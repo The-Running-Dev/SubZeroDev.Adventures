@@ -95,3 +95,4 @@ jobs:
           app: adventures
           digest: ${{ needs.api.outputs.digest }}
           token: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+          infra-repository: AbsoluteZeroDev/SubZeroDev.Infra

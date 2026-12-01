@@ -88,3 +88,24 @@ next Adventures deploy fails on the missing network, and Compose cannot remove t
 
 In an emergency the same change can be made on the tunnel in the Cloudflare dashboard. The next `plan` then
 shows the drift; commit the route to match before applying anything else.
+
+## Sign-in
+
+To sign members in through `id.subzerodev.com`'s `members` realm (SubZeroDev.Platform
+`workloads/identity-provider`), the var-file's `env` sets:
+
+| Name                             | Value                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `OIDC_ISSUER_URL`                | `https://id.subzerodev.com/realms/members`                                                                                           |
+| `OIDC_CLIENT_ID`                 | `adventures`                                                                                                                         |
+| `OIDC_PROVIDER_NAME`             | `members`                                                                                                                            |
+| `OIDC_SCOPES`                    | `openid`: the realm's `adventures` client is allowed no other scope, and asking for `profile email` is answered with `invalid_scope` |
+| `OIDC_SPEC_COMPLIANT_BASIC_AUTH` | `true`                                                                                                                               |
+
+`secrets.OIDC_CLIENT_SECRET` is the `adventures` client's secret, which Keycloak generates. Read it in a
+Platform admin session (`deploy/identity-provider/README.md` there) and write it straight into the
+var-file; it is never printed. The realm's client must list
+`https://adventures-api.subzerodev.com/api/auth/members/callback` as its redirect URI.
+
+Changing the provider name or issuer strands existing members unless their identities move with it: see
+"Moving a member to another identity" in `CLAUDE.md`.

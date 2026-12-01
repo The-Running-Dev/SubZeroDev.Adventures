@@ -51,6 +51,8 @@ async function withProviderDetail<T>(
   }
 }
 
+export const DEFAULT_SCOPE = "openid profile email";
+
 export async function createOidcProvider(
   name: string,
   issuerUrl: string,
@@ -60,6 +62,10 @@ export async function createOidcProvider(
   // Supabase's; see `identity/vendor-quirks.ts`) is opted into by the caller, per provider,
   // rather than assumed for every issuer this function is pointed at -- issue #15.
   clientAuth: oidc.ClientAuth = oidc.ClientSecretBasic(clientSecret),
+  // What `start` asks the issuer for (issue #121). An issuer may refuse a scope its client
+  // is not allowed -- a Keycloak client with only `openid` answers `invalid_scope` to the
+  // default -- so the deployment names what its issuer grants. `finish` needs only `sub`.
+  scope: string = DEFAULT_SCOPE,
 ): Promise<IdentityProvider> {
   // Parsed eagerly: a malformed `OIDC_ISSUER_URL` is a configuration error the operator can
   // fix without the issuer being reachable, so it should still be loud at startup. Only the
@@ -94,7 +100,7 @@ export async function createOidcProvider(
       const state = oidc.randomState();
       const url = oidc.buildAuthorizationUrl(config, {
         redirect_uri: redirectUri,
-        scope: "openid profile email",
+        scope,
         code_challenge: codeChallenge,
         code_challenge_method: "S256",
         state,

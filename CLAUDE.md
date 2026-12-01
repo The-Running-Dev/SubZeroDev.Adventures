@@ -301,6 +301,23 @@ dist/server/src/grant-role-cli.js <provider> <subject>`. The target player must 
 Every admin after the first is granted from the admin page itself
 (`POST /api/admin/players/role`).
 
+### Moving a member to another identity
+
+When the issuer changes, a member's `identities` row has to move with it, or their next sign-in
+links a pair nobody has seen and they land on a fresh guest. The rebind command moves the one
+row and ends that player's sessions, in one transaction; the player, role and progress stay:
+
+```bash
+npm run rebind-identity --prefix server -- <from-provider> <from-subject> <to-provider> <to-subject> [--apply]
+```
+
+or `docker compose run --rm api node dist/server/src/rebind-identity-cli.js ...` against the
+deployed image (only `DATABASE_URL` is needed). Without `--apply` it is a dry run that prints
+the player id and how many sessions would end. It refuses — changing nothing — when the old
+pair has no identity, when the new pair is already linked (it never merges two players), or when
+the two pairs are the same. Stop `api` and take a backup first, so no sign-in races it and
+there is a way back.
+
 ## House Conventions
 
 - Windows host, projects under `D:\Dropbox\Projects\`. PowerShell Core for scripts.

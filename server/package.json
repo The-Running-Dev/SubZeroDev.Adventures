@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/copy-offline-runtimes.mjs",
     "migrate": "node-pg-migrate",
     "grant-role": "tsx src/grant-role-cli.ts",
+    "rebind-identity": "tsx src/rebind-identity-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify:contract": "node scripts/verify-contract-artifact.mjs"

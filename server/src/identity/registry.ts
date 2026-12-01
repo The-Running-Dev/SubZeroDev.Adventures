@@ -19,7 +19,7 @@
  * is the one place a vendor's name may appear outside `identity/` itself (issue #8), and
  * it does so only in this comment, not in code.
  */
-import { createOidcProvider } from "./oidc.js";
+import { DEFAULT_SCOPE, createOidcProvider } from "./oidc.js";
 import { createDevIdentityProvider } from "./dev.js";
 import { clientSecretBasicRaw } from "./vendor-quirks.js";
 import type { IdentityProvider } from "./provider.js";
@@ -61,9 +61,19 @@ export async function loadIdentityProviders(): Promise<
         process.env.OIDC_SPEC_COMPLIANT_BASIC_AUTH
           ? undefined
           : clientSecretBasicRaw(oidcClientSecret),
+        oidcScopes(process.env.OIDC_SCOPES),
       ),
     );
   }
 
   return providers;
+}
+
+/**
+ * `OIDC_SCOPES`, space-separated as OAuth writes them. Unset or blank -- docker-compose.yml's
+ * `${OIDC_SCOPES:-}` makes unset an empty string -- keeps the default (issue #121).
+ */
+export function oidcScopes(value: string | undefined): string {
+  const scopes = (value ?? "").split(/\s+/).filter(Boolean);
+  return scopes.length > 0 ? scopes.join(" ") : DEFAULT_SCOPE;
 }

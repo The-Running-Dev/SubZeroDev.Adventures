@@ -17,6 +17,22 @@ afterEach(() => {
   vi.clearAllMocks();
   window.history.replaceState({}, "", "/");
 });
+it("shows Supabase's reason when the authorization request cannot be read", async () => {
+  window.history.replaceState(
+    {},
+    "",
+    "/oauth/consent?authorization_id=request-123",
+  );
+  auth.getUser.mockResolvedValue({ data: { user: { id: "user" } } });
+  auth.oauth.getAuthorizationDetails.mockResolvedValue({
+    data: null,
+    error: { message: "authorization request has expired" },
+  });
+  render(<OAuthConsent />);
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Sign-in failed. Try again.");
+  expect(alert).toHaveTextContent("authorization request has expired");
+});
 it.each(["approve", "deny"] as const)(
   "keeps the authorization request across a language switch before %s",
   async (decision) => {

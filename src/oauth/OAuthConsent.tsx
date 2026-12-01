@@ -146,6 +146,9 @@ export function OAuthConsent() {
           {stage.kind === "error" && (
             <p className="account-error" role="alert">
               {t("oauth_token_exchange_failed")}
+              {/* Supabase's own reason (an expired request, a rate limit) -- without it a
+                  failed sign-in cannot be told apart from any other. */}
+              <span className="account-error-detail"> ({stage.message})</span>
             </p>
           )}
           {stage.kind === "redirecting" && <p>{t("redirecting")}</p>}

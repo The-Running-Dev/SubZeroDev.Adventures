@@ -26,7 +26,6 @@
     "test:offline": "node scripts/test-offline.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.112.2",
     "@tanstack/react-query": "^5.103.1",
     "@the-running-dev/game-engine": "file:./engine/src/engine",
     "i18next": "^26.4.2",

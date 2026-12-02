@@ -63,8 +63,6 @@ jobs:
         ADVENTURES_BUILD_REVISION=${{ github.sha }}
         VITE_ENABLE_PWA=${{ vars.FRONTEND_HOST == 'vps' }}
         VITE_API_URL=https://adventures-api.subzerodev.com
-        VITE_SUPABASE_URL=${{ vars.VITE_SUPABASE_URL }}
-        VITE_SUPABASE_ANON_KEY=${{ vars.VITE_SUPABASE_ANON_KEY }}
       tags: sha latest
       # The Dockerfile's HEALTHCHECK on /__build-id gates readiness; the script then checks
       # routing, assets and the revision against the running container.

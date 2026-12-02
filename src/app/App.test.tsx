@@ -134,7 +134,7 @@ describe("persistent application routing", () => {
     ["/u/another-player", "Public profile"],
     ["/discussions", "Operator channel"],
     ["/discussions/thread_1", "Thread"],
-    ["/oauth/consent?authorization_id=example", "Sign-in request"],
+    ["/oauth/consent?authorization_id=example", "Page not found"],
     ["/discussions/invalid!", "Page not found"],
     ["/missing", "Page not found"],
   ])("opens %s directly under the shared shell", async (path, heading) => {

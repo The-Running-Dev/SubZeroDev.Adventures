@@ -20,13 +20,8 @@ COPY scripts scripts
 ARG VITE_ENABLE_PWA=false
 ENV VITE_ENABLE_PWA=${VITE_ENABLE_PWA}
 ARG VITE_API_URL=https://adventures-api.subzerodev.com
-# Public browser configuration, matching the existing GitHub Pages build variables.
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY
 ARG ADVENTURES_BUILD_REVISION=development
 ENV VITE_API_URL=${VITE_API_URL}
-ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
-ENV VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
 RUN npm run test:build \
     && rm -f dist/404.html \
     && printf '%s\n' "$ADVENTURES_BUILD_REVISION" > dist/__build-id

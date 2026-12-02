@@ -28,23 +28,6 @@ export const accountEn = {
   oauth_token_exchange_failed: "Sign-in failed. Try again.",
   oauth_provider_unavailable:
     "The sign-in provider isn't reachable right now. Everything else still works — try again shortly.",
-  eyebrow: "SUBZERO STORY SYSTEM // ACCOUNT LINK",
-  consentTitle: "Sign-in request",
-  checking: "Checking your session…",
-  notConfigured:
-    "Sign-in is not configured on this deployment. There is nothing to authorize here.",
-  missingRequest:
-    "This page only makes sense as a redirect target from a third-party sign-in request -- there's no request to show.",
-  redirecting: "Redirecting…",
-  emailIntro:
-    "Enter your email and we'll send a one-time sign-in link to confirm it's you before you approve anything.",
-  email: "Email address",
-  sendLink: "Send sign-in link",
-  sent: "Sign-in link sent to {{email}}. Open it on this device to continue.",
-  clientRequest: "{{client}} wants to sign you in using this account.",
-  scope: "Requested access: {{scope}}",
-  approve: "Approve",
-  deny: "Deny",
 };
 export const accountBg = {
   admin: "Администриране",
@@ -77,20 +60,4 @@ export const accountBg = {
   oauth_token_exchange_failed: "Входът не е успешен. Опитай отново.",
   oauth_provider_unavailable:
     "Услугата за вход временно не е достъпна. Останалото работи — опитай след малко.",
-  eyebrow: "SUBZERO STORY SYSTEM // СВЪРЗВАНЕ НА ПРОФИЛ",
-  consentTitle: "Заявка за вход",
-  checking: "Проверка на сесията…",
-  notConfigured: "Входът не е настроен тук. Няма заявка за одобрение.",
-  missingRequest:
-    "Тази страница се отваря при заявка за вход от друго приложение. В момента няма такава заявка.",
-  redirecting: "Пренасочване…",
-  emailIntro:
-    "Въведи имейла си, за да получиш еднократна връзка за потвърждаване на самоличността преди одобрение.",
-  email: "Имейл адрес",
-  sendLink: "Изпрати връзка за вход",
-  sent: "Връзката за вход е изпратена до {{email}}. Отвори я на това устройство, за да продължиш.",
-  clientRequest: "{{client}} иска да те впише с този профил.",
-  scope: "Поискан достъп: {{scope}}",
-  approve: "Одобри",
-  deny: "Откажи",
 };

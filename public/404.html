@@ -5,8 +5,7 @@
     <title>SubZeroDev Adventures</title>
     <script>
       // GitHub Pages has no server-side routing -- a direct navigation to any path other
-      // than / (e.g. Supabase's OAuth redirect to /oauth/consent, main.tsx's client-side
-      // dispatch) serves this 404 instead of index.html. Encode the real path/query/hash
+      // than / (main.tsx's client-side dispatch) serves this 404 instead of index.html. Encode the real path/query/hash
       // into a single query param on a redirect to /, which index.html's inline script
       // reverses via history.replaceState before React mounts -- the app never sees this
       // detour.

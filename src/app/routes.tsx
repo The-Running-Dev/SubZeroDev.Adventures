@@ -40,9 +40,6 @@ const Discussions = lazy(() =>
     default: m.Discussions,
   })),
 );
-const OAuthConsent = lazy(() =>
-  import("../oauth/OAuthConsent").then((m) => ({ default: m.OAuthConsent })),
-);
 
 function LibraryRoute() {
   const { search } = useLocation();
@@ -113,7 +110,6 @@ export function AppRoutes() {
         <Route path="discussions" element={<Discussions apiUrl={apiUrl} />} />
         <Route path="discussions/:threadId" element={<ThreadRoute />} />
         <Route path="u/:slug" element={<ProfileRoute />} />
-        <Route path="oauth/consent" element={<OAuthConsent />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -4,24 +4,13 @@
  * `oauth_not_configured` for a provider that isn't present.
  *
  * `OIDC_PROVIDER_NAME` names the one generic OIDC provider this deployment configures --
- * "supabase" today, pointed at the deployment's Supabase Cloud project via
- * `OIDC_ISSUER_URL`. Swapping providers, or adding a second, is an environment-variable
- * change; nothing here names Supabase specifically.
- *
- * `identity/vendor-quirks.ts`'s non-spec client authentication is the *default* here,
- * deliberately -- Supabase Cloud is the only issuer this deployment has ever pointed at,
- * and defaulting the other way once already broke production sign-in silently (issue #15
- * flipped the default to spec-compliant behind a new opt-in var, and the deployment's
- * environment was never updated to set it -- the exact encoding regression `a2faa88` and
- * `69317ee` had already fixed and pinned, back from the dead). `OIDC_SPEC_COMPLIANT_BASIC_AUTH`
- * opts *out* of the quirk for a future issuer configured through this same adapter that
- * doesn't need it, rather than requiring every deployment to opt in to keep working. This
- * is the one place a vendor's name may appear outside `identity/` itself (issue #8), and
- * it does so only in this comment, not in code.
+ * "members" in production, pointed at Platform's identity provider via `OIDC_ISSUER_URL`.
+ * Swapping providers, or adding a second, is an environment-variable change; nothing here
+ * names a vendor. Client authentication is RFC 6749's Basic auth, the only kind any
+ * configured issuer has needed since the move to `members` (issue #123).
  */
 import { DEFAULT_SCOPE, createOidcProvider } from "./oidc.js";
 import { createDevIdentityProvider } from "./dev.js";
-import { clientSecretBasicRaw } from "./vendor-quirks.js";
 import type { IdentityProvider } from "./provider.js";
 
 export async function loadIdentityProviders(): Promise<
@@ -58,9 +47,6 @@ export async function loadIdentityProviders(): Promise<
         oidcIssuer,
         oidcClientId,
         oidcClientSecret,
-        process.env.OIDC_SPEC_COMPLIANT_BASIC_AUTH
-          ? undefined
-          : clientSecretBasicRaw(oidcClientSecret),
         oidcScopes(process.env.OIDC_SCOPES),
       ),
     );

@@ -55,7 +55,6 @@ async function requestedScope(scope?: string): Promise<string | null> {
     ISSUER,
     "adventures",
     "client-secret",
-    undefined,
     scope,
   );
   const { url } = await provider.start(REDIRECT);
@@ -91,7 +90,6 @@ describe("OIDC scopes", () => {
       ISSUER,
       "adventures",
       "client-secret",
-      undefined,
       "openid",
     );
     const { state, stash } = await provider.start(REDIRECT);

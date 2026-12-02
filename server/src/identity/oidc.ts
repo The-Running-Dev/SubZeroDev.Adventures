@@ -1,8 +1,8 @@
 /**
  * Any real OIDC issuer as an `IdentityProvider` -- discovery, authorization-code +
  * PKCE, JWKS-validated `id_token`. Fully generic: the issuer, client id, and secret are
- * the only inputs, so pointing this at a different provider (Supabase Cloud today, or a
- * mock issuer in a test) is a configuration change, not a code change. No provider SDK --
+ * the only inputs, so pointing this at a different provider (Platform's `members` realm
+ * today, or a mock issuer in a test) is a configuration change, not a code change. No provider SDK --
  * `openid-client` speaks the protocol, not a vendor's dialect of it.
  *
  * **Discovery is lazy, and that is a availability property, not an optimization.** It used
@@ -58,10 +58,6 @@ export async function createOidcProvider(
   issuerUrl: string,
   clientId: string,
   clientSecret: string,
-  // Spec-compliant Basic auth by default. A specific issuer's deviation from that (e.g.
-  // Supabase's; see `identity/vendor-quirks.ts`) is opted into by the caller, per provider,
-  // rather than assumed for every issuer this function is pointed at -- issue #15.
-  clientAuth: oidc.ClientAuth = oidc.ClientSecretBasic(clientSecret),
   // What `start` asks the issuer for (issue #121). An issuer may refuse a scope its client
   // is not allowed -- a Keycloak client with only `openid` answers `invalid_scope` to the
   // default -- so the deployment names what its issuer grants. `finish` needs only `sub`.
@@ -76,7 +72,12 @@ export async function createOidcProvider(
   function configure(): Promise<oidc.Configuration> {
     if (!discovered) {
       discovered = oidc
-        .discovery(issuer, clientId, clientSecret, clientAuth)
+        .discovery(
+          issuer,
+          clientId,
+          clientSecret,
+          oidc.ClientSecretBasic(clientSecret),
+        )
         // Drop the rejected promise so the next call retries rather than replaying the
         // failure forever -- see the header on why a transient outage must not stick.
         .catch((error: unknown) => {

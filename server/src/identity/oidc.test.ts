@@ -2,7 +2,7 @@
  * Guards the availability property `oidc.ts`'s header describes: constructing an OIDC
  * provider must not touch the network, because `registry.ts` is awaited from `buildApp`
  * before the port is bound. When discovery ran eagerly there, an unreachable issuer -- a
- * DNS failure against the configured Supabase project, in the incident that prompted this
+ * DNS failure against the configured issuer, in the incident that prompted this
  * -- crash-looped the whole API, taking play, health, and the admin page down with sign-in.
  *
  * No `DATABASE_URL` needed; nothing here touches Postgres. The local server stands in for

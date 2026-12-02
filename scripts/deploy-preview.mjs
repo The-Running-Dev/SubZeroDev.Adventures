@@ -96,8 +96,6 @@ execFileSync(process.execPath, [npmCli, "run", "build"], {
   env: {
     ...process.env,
     VITE_API_URL: apiUrl,
-    VITE_SUPABASE_URL: process.env.PREVIEW_SUPABASE_URL ?? "",
-    VITE_SUPABASE_ANON_KEY: process.env.PREVIEW_SUPABASE_ANON_KEY ?? "",
     // The one thing that distinguishes this bundle from the deployed one: vite.config.ts
     // injects the reload poll only when this is set.
     PREVIEW_RELOAD: "1",

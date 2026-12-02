@@ -70,7 +70,8 @@ export default defineConfig({
     // VITE_API_URL leaks into import.meta.env here and silently switches createBrowserDemo()
     // (src/play/composition.ts) into remote mode, sending unstubbed fetches. Force local mode
     // for the suite itself rather than relying on the environment not to have that file.
-    env: { VITE_API_URL: "" },
+    // VITE_STORE_SURFACE likewise: tests choose a surface by argument, never by env.
+    env: { VITE_API_URL: "", VITE_STORE_SURFACE: "" },
     // Constrained to this repo's own src/ and shared/ rather than excluding engine/ by
     // name -- the submodule carries its own test suite (and its own vitest config), which
     // is not this repo's to run. shared/ is environment-neutral code both compositions

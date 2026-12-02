@@ -27,6 +27,9 @@ no Cloudflare Pages project, Wrangler dependency, new stack or new deploy secret
 - Public build configuration is
   `VITE_API_URL=https://adventures-api.subzerodev.com`. It is a build argument,
   not a Portainer runtime setting. Changing it requires rebuilding the image.
+- `VITE_STORE_SURFACE=contract` makes the browser's session store use the
+  service contract's `POST /v1/<operation>` routes instead of `/api/...`. It is
+  unset by default, which keeps the REST routes. It is also read at build time.
 - `GET /__build-id` returns the image's source commit without caching. Both the
   Docker healthcheck and external deployment verification use this endpoint.
 

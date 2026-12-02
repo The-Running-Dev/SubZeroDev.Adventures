@@ -25,6 +25,10 @@ import {
   type SessionStoreErrorCode,
   type StringTable,
 } from "@the-running-dev/game-engine";
+import {
+  CONTRACT_OPERATIONS,
+  type ContractOperationBinding,
+} from "../../shared/contract-operations";
 
 interface ApiErrorBody {
   error?: { operation?: string; code?: string };
@@ -157,15 +161,78 @@ export function createRemoteSessionStore(
   };
 }
 
-/** The per-player resume query used at composition time (`composition.ts`), and refreshed
- *  after every `saveGame` -- the same `/api/saves` response `SessionStore.listSaves()`
- *  above wraps, fetched directly here since composition time has no session store yet. */
-export async function fetchSaveIndex(
-  baseUrl: string,
-): Promise<readonly SaveSummary[]> {
-  const { saves } = await apiFetch<{ saves: SaveSummary[] }>(
-    baseUrl,
-    "/api/saves",
-  );
-  return saves;
+/** Which server surface the remote store speaks: the REST routes (`/api/...`) or the service
+ *  contract's wire (`POST /v1/<operation>`). Chosen at build time (`VITE_STORE_SURFACE`,
+ *  read in `composition.ts`); anything but `"contract"` keeps REST. */
+export type StoreSurface = "rest" | "contract";
+
+export function storeSurfaceFrom(value: string | undefined): StoreSurface {
+  return value === "contract" ? "contract" : "rest";
+}
+
+interface ContractErrorBody {
+  code?: string;
+}
+
+/**
+ * `SessionStore` over the contract wire (#9, Stage 2): every method is one `POST
+ * /v1/<operation>` whose body names its arguments by the contract's request members
+ * (`shared/contract-operations.ts`, pinned to the published contract server-side). A refusal
+ * comes back as `{ code, correlation }` and is rethrown as the same `SessionStoreError` the
+ * REST store throws, keyed by the store method.
+ *
+ * Two answers differ from the REST store's, both by the contract's own terms:
+ * - `saveGame` resolves without `savedAtSeq` -- the contract narrows it out of the response.
+ *   Nothing in the web client reads it, so the store keeps `SaveHandle`'s declared type and
+ *   stays a drop-in for the REST one.
+ * - `deleteSave` gets `null` from the wire and resolves `undefined`, as the method declares.
+ *
+ * `createSession` drops `audience` before sending: the server supplies it (`"player"`) and
+ * the request schema refuses a body that names it.
+ */
+export function createContractSessionStore(baseUrl: string): SessionStore {
+  async function call(
+    binding: ContractOperationBinding,
+    body: Record<string, unknown>,
+  ): Promise<unknown> {
+    const response = await fetch(`${baseUrl}/v1/${binding.operation}`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error: ContractErrorBody | undefined = await response
+        .json()
+        .catch(() => undefined);
+      throw new SessionStoreError(
+        binding.storeMethod,
+        (error?.code as SessionStoreErrorCode | undefined) ?? "storage_failure",
+      );
+    }
+    return response.json();
+  }
+
+  const methods: Record<string, (...args: unknown[]) => Promise<unknown>> = {};
+  for (const binding of CONTRACT_OPERATIONS) {
+    const { parameters } = binding;
+    methods[binding.storeMethod] = (...args) => {
+      if (parameters === null) {
+        const { audience: _supplied, ...config } = (args[0] ?? {}) as Record<
+          string,
+          unknown
+        >;
+        return call(binding, config);
+      }
+      const body: Record<string, unknown> = {};
+      parameters.forEach((name, index) => {
+        if (args[index] !== undefined) body[name] = args[index];
+      });
+      return call(binding, body);
+    };
+  }
+  const deleteSave = methods["deleteSave"]!;
+  methods["deleteSave"] = (...args) =>
+    deleteSave(...args).then(() => undefined);
+  return methods as unknown as SessionStore;
 }

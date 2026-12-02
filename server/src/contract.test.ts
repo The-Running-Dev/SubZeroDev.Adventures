@@ -17,6 +17,8 @@
 import { describe, expect, it } from "vitest";
 import { loadPublishedContract } from "@subzerodev/service-contract";
 import type { SessionStore } from "@the-running-dev/game-engine";
+import { CONTRACT_OPERATIONS } from "../../shared/contract-operations.js";
+import { buildContractTable } from "./routes/contract-surface.js";
 
 const SERVED_STORE_METHODS: Record<keyof SessionStore, true> = {
   listCampaigns: true,
@@ -43,5 +45,21 @@ describe("service contract conformance", () => {
     const servedMethods = Object.keys(SERVED_STORE_METHODS).sort();
 
     expect(servedMethods).toEqual(contractMethods);
+  });
+
+  // The browser's copy of the operation table (#9, Stage 2): it cannot load the contract
+  // package itself, so this is where a drift between its copy and the server's table shows.
+  it("matches the browser's operation bindings to the table the server routes from", () => {
+    const table = buildContractTable();
+    const served = [...table.rows.values()].map((bound) => ({
+      operation: bound.row.operation,
+      storeMethod: bound.row.storeMethod,
+      parameters: bound.parameters,
+    }));
+    const byOperation = (a: { operation: string }, b: { operation: string }) =>
+      a.operation.localeCompare(b.operation);
+    expect([...CONTRACT_OPERATIONS].sort(byOperation)).toEqual(
+      served.sort(byOperation),
+    );
   });
 });

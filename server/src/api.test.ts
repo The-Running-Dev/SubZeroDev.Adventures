@@ -644,6 +644,19 @@ describeIfDb("server API", () => {
       .then((r) => r.json() as { saves: { saveId: string }[] });
     expect(stillListed.saves.map((s) => s.saveId)).toContain(saved.saveId);
 
+    // No body at all, or one without the precondition, is the caller's mistake: 400, not
+    // the 500 an unguarded read of `body.expectedSavedAt` used to throw. The save stays.
+    for (const payload of [undefined, {}]) {
+      const missing = await app.inject({
+        method: "DELETE",
+        url: `/api/saves/${saved.saveId}`,
+        headers: { cookie },
+        ...(payload ? { payload } : {}),
+      });
+      expect(missing.statusCode).toBe(400);
+      expect(missing.json().error.code).toBe("missing_expected_saved_at");
+    }
+
     const deleted = await app.inject({
       method: "DELETE",
       url: `/api/saves/${saved.saveId}`,

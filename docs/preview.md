@@ -140,13 +140,11 @@ PREVIEW_API_URL=https://adventures-api.subzerodev.com
 `PREVIEW_SSH_HOST` is anything `ssh` accepts — a `Host` alias from `~/.ssh/config` is the
 better answer, since it keeps the key path and port out of this repo. The optional rest:
 
-| variable                    | default                   |                                                                 |
-| --------------------------- | ------------------------- | --------------------------------------------------------------- |
-| `PREVIEW_REMOTE_ROOT`       | `/srv/adventures-preview` | must match the bind mount in `preview/docker-compose.yml`       |
-| `PREVIEW_KEEP_RELEASES`     | `5`                       | previous releases left on the VPS for a manual roll-back        |
-| `PREVIEW_SUPABASE_URL`      | unset                     | leave unset to preview the "identity not configured" state      |
-| `PREVIEW_SUPABASE_ANON_KEY` | unset                     |                                                                 |
-| `PREVIEW_TUNNEL_NAME`       | unset                     | read by `scripts/dev.ps1 -Tunnel` so you can omit `-TunnelName` |
+| variable                | default                   |                                                                 |
+| ----------------------- | ------------------------- | --------------------------------------------------------------- |
+| `PREVIEW_REMOTE_ROOT`   | `/srv/adventures-preview` | must match the bind mount in `preview/docker-compose.yml`       |
+| `PREVIEW_KEEP_RELEASES` | `5`                       | previous releases left on the VPS for a manual roll-back        |
+| `PREVIEW_TUNNEL_NAME`   | unset                     | read by `scripts/dev.ps1 -Tunnel` so you can omit `-TunnelName` |
 
 ### Then, for every iteration
 

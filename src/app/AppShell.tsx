@@ -39,9 +39,7 @@ export function AppShell() {
                         ? "thread"
                         : path.startsWith("/u/")
                           ? "publicProfile"
-                          : path === "/oauth/consent"
-                            ? "consent"
-                            : "missing";
+                          : "missing";
     document.title = `${t(key)} · SubZeroDev Adventures`;
   }, [location.pathname, t]);
   const { theme, changeTheme } = useTheme();

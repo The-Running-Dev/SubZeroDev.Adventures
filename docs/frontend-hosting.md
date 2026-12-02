@@ -24,10 +24,9 @@ no Cloudflare Pages project, Wrangler dependency, new stack or new deploy secret
   services, volume and stack name retain their identities.
 - The existing reverse proxy owns TLS. Its frontend upstream is
   `http://adventures-web:8080`; the API upstream remains unchanged.
-- Public build configuration uses the existing GitHub variables
-  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, with
-  `VITE_API_URL=https://adventures-api.subzerodev.com`. These are build arguments,
-  not Portainer runtime settings. Changing them requires rebuilding the image.
+- Public build configuration is
+  `VITE_API_URL=https://adventures-api.subzerodev.com`. It is a build argument,
+  not a Portainer runtime setting. Changing it requires rebuilding the image.
 - `GET /__build-id` returns the image's source commit without caching. Both the
   Docker healthcheck and external deployment verification use this endpoint.
 

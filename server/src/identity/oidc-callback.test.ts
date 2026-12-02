@@ -64,7 +64,6 @@ async function callback(iss?: string): Promise<string> {
     ISSUER,
     "adventures",
     "client-secret",
-    undefined,
     "openid",
   );
   const { state, stash } = await provider.start(REDIRECT);

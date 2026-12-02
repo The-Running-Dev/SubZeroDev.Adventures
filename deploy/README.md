@@ -94,13 +94,12 @@ shows the drift; commit the route to match before applying anything else.
 To sign members in through `id.subzerodev.com`'s `members` realm (SubZeroDev.Platform
 `workloads/identity-provider`), the var-file's `env` sets:
 
-| Name                             | Value                                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `OIDC_ISSUER_URL`                | `https://id.subzerodev.com/realms/members`                                                                                           |
-| `OIDC_CLIENT_ID`                 | `adventures`                                                                                                                         |
-| `OIDC_PROVIDER_NAME`             | `members`                                                                                                                            |
-| `OIDC_SCOPES`                    | `openid`: the realm's `adventures` client is allowed no other scope, and asking for `profile email` is answered with `invalid_scope` |
-| `OIDC_SPEC_COMPLIANT_BASIC_AUTH` | `true`                                                                                                                               |
+| Name                 | Value                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `OIDC_ISSUER_URL`    | `https://id.subzerodev.com/realms/members`                                                                                           |
+| `OIDC_CLIENT_ID`     | `adventures`                                                                                                                         |
+| `OIDC_PROVIDER_NAME` | `members`                                                                                                                            |
+| `OIDC_SCOPES`        | `openid`: the realm's `adventures` client is allowed no other scope, and asking for `profile email` is answered with `invalid_scope` |
 
 `secrets.OIDC_CLIENT_SECRET` is the `adventures` client's secret, which Keycloak generates. Read it in a
 Platform admin session (`deploy/identity-provider/README.md` there) and write it straight into the

@@ -3,8 +3,8 @@
  * knows whether a given provider speaks OIDC or something else -- `principal.ts` and the
  * routes that drive the sign-in flow only ever see `IdentityProvider`.
  *
- * `oidc.ts` implements it for any real OIDC issuer (the deployment's configured Supabase
- * project, or any mock issuer in a test) via `openid-client`. Provider-specific code lives
+ * `oidc.ts` implements it for any real OIDC issuer (the deployment's configured `members`
+ * realm, or any mock issuer in a test) via `openid-client`. Provider-specific code lives
  * behind exactly this interface and nowhere else -- a second provider is a second file,
  * not a second design.
  */

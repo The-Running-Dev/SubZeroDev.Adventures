@@ -1,8 +1,10 @@
 /**
- * The ten `SessionStore` operations over HTTP, mirroring the upstream MCP server's
- * `createMcpTools` (`engine/src/engine/src/mcp/server.ts`) -- every handler a direct
- * delegation, no game logic in the adapter. Plus `/api/campaigns`, `/api/me`,
- * `/api/auth/logout`, and `/api/saves`, which the store contract has no operation for.
+ * The `SessionStore` operations over this server's REST paths. Every handler re-dispatches
+ * through the contract's operation table (`routes/contract-surface.ts`'s `dispatch`) -- the
+ * same binding `POST /v1/<operation>` uses, so the two surfaces cannot call one operation
+ * two ways -- and keeps only its own path, parameters, and response shape. Plus
+ * `/api/campaigns`, `/api/me`, `/api/auth/logout`, and `/api/saves`, whose shapes the
+ * contract has no operation for.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
@@ -12,38 +14,26 @@ import {
 } from "@the-running-dev/game-engine";
 import type { ContentCell } from "../content-cell.js";
 import { ContentRefusal } from "../content/admission.js";
-import { accessibleIn } from "../content/runtime.js";
-import type { EntryRow } from "../content/epoch-store.js";
 import {
   catalogEntryOf,
   type CatalogEntry,
 } from "../../../shared/campaign-registry.js";
+import type { EntryRow } from "../content/epoch-store.js";
 import type { Campaign } from "@the-running-dev/game-engine";
 import { requirePrincipal, resolvePrincipal, logout } from "../principal.js";
-import { OwnershipError, ownedStore } from "../store/ownedStore.js";
+import {
+  OwnershipError,
+  listedEntries,
+  ownedStore,
+  startableCatalog,
+} from "../store/ownedStore.js";
 import type { IdentityProvider } from "../identity/provider.js";
-
-const ERROR_STATUS: Record<string, number> = {
-  unknown_session: 404,
-  unknown_save: 404,
-  unknown_campaign: 404,
-  storage_failure: 503,
-  invalid_state: 409,
-  unknown_kind: 409,
-  save_requires_migration: 409,
-  migration_failed: 409,
-  concurrent_modification: 409,
-  invalid_fork_point: 409,
-  forbidden: 403,
-  campaign_access_revoked: 403,
-  campaign_version_unsupported: 409,
-  campaign_version_unavailable: 409,
-  campaign_deleted: 410,
-};
-
-function statusFor(code: string): number {
-  return ERROR_STATUS[code] ?? 400;
-}
+import {
+  buildContractTable,
+  dispatch,
+  registerContractSurface,
+} from "./contract-surface.js";
+import { statusFor } from "./error-status.js";
 
 /**
  * Authorization is the server's job, not the engine's -- `SessionStore.getScene(id)`
@@ -79,6 +69,9 @@ export function registerSessionRoutes(
   // from a crawler or a logged-out browser doesn't grow the `players` table.
   const resolve = resolvePrincipal(pool);
   const owned = attachStore(pool, cell);
+  // Built before the listener binds: a contract this server cannot route fails startup.
+  const table = buildContractTable();
+  registerContractSurface(app, table, [auth, owned]);
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof OwnershipError) {
@@ -132,13 +125,7 @@ export function registerSessionRoutes(
   app.get("/api/campaigns", { preHandler: resolve }, async (request, reply) => {
     const demo = cell.current();
     const playerId = request.principalOrNull?.playerId ?? null;
-    const open = await demo.runtime.check();
-    const view = demo.runtime.view();
-    const listed = (entry: EntryRow) =>
-      (open || entry.provenance === null) &&
-      accessibleIn([entry], playerId).has(entry.campaignId);
-    const entries = (view?.entries ?? []).filter(listed);
-    const withheld = (view?.withheld ?? []).filter(listed);
+    const { entries, withheld } = await listedEntries(demo, playerId);
     const owned = (entry: EntryRow, campaign: CatalogEntry): CatalogEntry =>
       entry.provenance === null
         ? campaign
@@ -190,15 +177,14 @@ export function registerSessionRoutes(
         code: "campaign_version_unsupported",
       });
     });
-    const startable = new Set(entries.map((entry) => entry.campaignId));
-    const catalog = await demo.store.listCampaigns();
+    // The same narrowing `ownedStore.listCampaigns` (and so `POST /v1/list-campaigns`) applies,
+    // here for a viewer who may be anonymous and so has no owned store.
+    const catalog = await startableCatalog(demo.store, entries);
     reply.header("Vary", "Cookie");
     reply.header("Cache-Control", "private, no-cache");
     return {
       campaigns: [...available, ...unavailable],
-      summaries: catalog.campaigns.filter((summary) =>
-        startable.has(summary.campaignId),
-      ),
+      summaries: catalog.campaigns,
     };
   });
 
@@ -231,11 +217,19 @@ export function registerSessionRoutes(
     return { ok: true };
   });
 
-  app.get("/api/saves", { preHandler: resolve }, async (request) => ({
-    saves: request.principalOrNull
-      ? await cell.current().store.listSaves(request.principalOrNull.playerId)
-      : [],
-  }));
+  // `resolve`, not `[auth, owned]`: an anonymous viewer has no saves and must not mint a guest
+  // row to learn that, so the owned store is built here only once a principal exists.
+  app.get("/api/saves", { preHandler: resolve }, async (request) => {
+    const principal = request.principalOrNull;
+    if (!principal) return { saves: [] };
+    const demo = cell.current();
+    const store = ownedStore(demo.store, pool, principal.playerId, demo);
+    return {
+      saves: await dispatch(table, store, "list-saves", {
+        profileId: principal.playerId,
+      }),
+    };
+  });
 
   app.delete(
     "/api/saves/:saveId",
@@ -254,92 +248,95 @@ export function registerSessionRoutes(
           error: { operation: "deleteSave", code: "missing_expected_saved_at" },
         };
       }
-      await request.store.deleteSave(
-        request.principal.playerId,
+      await dispatch(table, request.store, "delete-save", {
+        profileId: request.principal.playerId,
         saveId,
         expectedSavedAt,
-      );
+      });
       return { ok: true };
     },
   );
 
   // `[auth, owned]`, not just `auth` -- `owned` is what attaches a store decorated for the
-  // access check `ownedStore.createSession` now does (store/ownedStore.ts), so this creates
+  // access check `ownedStore.createSession` does (store/ownedStore.ts), so this creates
   // through `request.store` rather than reaching past the decorator to `cell.current().store`
-  // directly, which would make that check dead code no request path ever reached.
+  // directly, which would make that check dead code no request path ever reached. `audience`
+  // and `profileId` are not read from the body: the table supplies the one, the owned store
+  // binds the other.
   app.post("/api/sessions", { preHandler: [auth, owned] }, async (request) => {
     const body = request.body as { campaignId: string; seed?: string };
-    return request.store.createSession({
+    return dispatch(table, request.store, "create-session", {
       campaignId: body.campaignId,
       ...(body.seed !== undefined ? { seed: body.seed } : {}),
-      audience: "player",
-      profileId: request.principal.playerId,
     });
   });
+
+  const sessionId = (request: FastifyRequest) =>
+    (request.params as { id: string }).id;
 
   app.post(
     "/api/sessions/:id/resume",
     { preHandler: [auth, owned] },
     async (request) => {
-      const { id } = request.params as { id: string };
-      const scene = await request.store.resumeSession(id);
+      const id = sessionId(request);
+      const scene = await dispatch(table, request.store, "resume-session", {
+        sessionId: id,
+      });
       return { sessionId: id, scene };
     },
   );
 
-  app.get(
-    "/api/sessions/:id/scene",
-    { preHandler: [auth, owned] },
-    async (request) =>
-      request.store.getScene((request.params as { id: string }).id),
-  );
+  for (const [path, operation] of [
+    ["scene", "get-scene"],
+    ["view", "get-view"],
+    ["strings", "get-strings"],
+  ] as const)
+    app.get(
+      `/api/sessions/:id/${path}`,
+      { preHandler: [auth, owned] },
+      async (request) =>
+        dispatch(table, request.store, operation, {
+          sessionId: sessionId(request),
+        }),
+    );
 
-  app.get(
-    "/api/sessions/:id/view",
-    { preHandler: [auth, owned] },
-    async (request) =>
-      request.store.getView((request.params as { id: string }).id),
-  );
+  for (const [path, operation] of [
+    ["actions/preview", "preview-action"],
+    ["actions", "submit-action"],
+  ] as const)
+    app.post(
+      `/api/sessions/:id/${path}`,
+      { preHandler: [auth, owned] },
+      async (request) => {
+        const body = request.body as {
+          actionId: string;
+          params?: ActionParams;
+        };
+        return dispatch(table, request.store, operation, {
+          sessionId: sessionId(request),
+          actionId: body.actionId,
+          params: body.params,
+        });
+      },
+    );
 
-  app.get(
-    "/api/sessions/:id/strings",
-    { preHandler: [auth, owned] },
-    async (request) =>
-      request.store.getStrings((request.params as { id: string }).id),
-  );
-
-  app.post(
-    "/api/sessions/:id/actions/preview",
-    { preHandler: [auth, owned] },
-    async (request) => {
-      const { id } = request.params as { id: string };
-      const body = request.body as { actionId: string; params?: ActionParams };
-      return request.store.previewAction(id, body.actionId, body.params);
-    },
-  );
-
-  app.post(
-    "/api/sessions/:id/actions",
-    { preHandler: [auth, owned] },
-    async (request) => {
-      const { id } = request.params as { id: string };
-      const body = request.body as { actionId: string; params?: ActionParams };
-      return request.store.submitAction(id, body.actionId, body.params);
-    },
-  );
-
+  // The REST response keeps `savedAtSeq`, which the contract narrows off its own wire only.
   app.post(
     "/api/sessions/:id/save",
     { preHandler: [auth, owned] },
     async (request) =>
-      request.store.saveGame((request.params as { id: string }).id),
+      dispatch(table, request.store, "save-game", {
+        sessionId: sessionId(request),
+      }),
   );
 
   app.post(
     "/api/saves/:saveId/load",
     { preHandler: [auth, owned] },
     async (request) =>
-      request.store.loadGame((request.params as { saveId: string }).saveId),
+      dispatch(table, request.store, "load-game", {
+        saveId: (request.params as { saveId: string }).saveId,
+      }),
   );
 
   // Wire field stays `atSeq` (not the store's own `atActionCount`) -- no reason to break
@@ -348,9 +345,11 @@ export function registerSessionRoutes(
     "/api/sessions/:id/branch",
     { preHandler: [auth, owned] },
     async (request) => {
-      const { id } = request.params as { id: string };
       const body = request.body as { atSeq: number };
-      return request.store.branchSession(id, body.atSeq);
+      return dispatch(table, request.store, "branch-session", {
+        sessionId: sessionId(request),
+        atActionCount: body.atSeq,
+      });
     },
   );
 }

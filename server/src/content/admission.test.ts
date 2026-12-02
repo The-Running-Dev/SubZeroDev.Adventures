@@ -26,6 +26,7 @@ import {
   runAdmitted,
 } from "./admission.js";
 import { buildCandidate } from "./candidate.js";
+import { buildContractTable } from "../routes/contract-surface.js";
 import { resetContentEpochs } from "./reset.js";
 
 const src = fileURLToPath(new URL("..", import.meta.url));
@@ -55,15 +56,33 @@ function registrations(text: string) {
 }
 
 describe("D4 §3 entry points", () => {
-  const minting = /\.(createSession|branchSession|loadGame|download|sync)\(/;
+  const mintingMethods = ["createSession", "branchSession", "loadGame"];
+  // A direct call, or a re-dispatch through the contract table naming a minting operation.
+  const minting = new RegExp(
+    `\\.(${mintingMethods.join("|")}|download|sync)\\(|"(${buildContractTable()
+      .contract.operations.filter((row) =>
+        mintingMethods.includes(row.storeMethod),
+      )
+      .map((row) => row.operation)
+      .join("|")})"`,
+  );
 
   it("names every route that can mint a session or insert a grant", () => {
-    const routes = sources(join(src, "routes")).flatMap((file) =>
+    const table = buildContractTable();
+    const rest = sources(join(src, "routes")).flatMap((file) =>
       registrations(readFileSync(file, "utf8"))
         .filter((r) => minting.test(r.body))
         .map((r) => r.route),
     );
-    expect(routes.sort()).toEqual(Object.keys(D4_ENTRY_POINTS).sort());
+    // The wire registers its routes from the table, not from literals the scan above can read.
+    const wire = [...table.rows.values()]
+      .filter((bound) => mintingMethods.includes(bound.row.storeMethod))
+      .map(
+        (bound) => `POST /${table.contract.wireVersion}/${bound.row.httpPath}`,
+      );
+    expect([...rest, ...wire].sort()).toEqual(
+      Object.keys(D4_ENTRY_POINTS).sort(),
+    );
   });
 
   it("reaches the minting operations only through the gated decorators", () => {

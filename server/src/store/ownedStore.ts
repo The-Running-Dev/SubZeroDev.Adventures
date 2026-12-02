@@ -30,6 +30,8 @@ import {
   type Admission,
 } from "../content/admission.js";
 import { TOMBSTONE_LIVE } from "../content/deletion.js";
+import { accessibleIn } from "../content/runtime.js";
+import type { EntryRow } from "../content/epoch-store.js";
 
 /** `offline/store.ts`'s refusal of a grant its caller does not hold: the one place a `403`
  *  still answers, since a grant that does not exist is refused the same way. */
@@ -275,15 +277,19 @@ export function ownedStore(
     }, run);
   }
 
+  // Every `profileId` a caller passes is replaced by `playerId`, not trusted: the contract
+  // wire (`routes/contract-surface.ts`) carries it in the request body, so here is where it
+  // stops being something a caller can name, for every surface at once.
   return {
-    listCampaigns: () => store.listCampaigns(),
-    // No id to own yet -- `profileId` here is always `request.principal.playerId`, never
-    // client-supplied, so there is nothing for a caller to forge their way past.
-    listSaves: (profileId) => store.listSaves(profileId),
+    // Only what this player may start, as `GET /api/campaigns`'s `summaries` lists it -- the
+    // engine's own catalog includes every player's private submissions.
+    listCampaigns: async () =>
+      startableCatalog(store, (await listedEntries(demo, playerId)).entries),
+    listSaves: () => store.listSaves(playerId),
     // Deleting serves no content, so a revoked or unsupported campaign's save can still go.
-    async deleteSave(profileId, saveId, expectedSavedAt) {
+    async deleteSave(_profileId, saveId, expectedSavedAt) {
       await assertSaveOwned(pool, saveId, playerId, "deleteSave");
-      return store.deleteSave(profileId, saveId, expectedSavedAt);
+      return store.deleteSave(playerId, saveId, expectedSavedAt);
     },
     branchSession: (sessionId, atActionCount) =>
       derived("sessions", sessionId, "branchSession", () =>
@@ -303,7 +309,7 @@ export function ownedStore(
           ),
           playerId,
         }),
-        () => store.createSession(config),
+        () => store.createSession({ ...config, profileId: playerId }),
       ),
 
     async getScene(sessionId) {
@@ -339,6 +345,39 @@ export function ownedStore(
     },
     loadGame: (saveId) =>
       derived("saves", saveId, "loadGame", () => store.loadGame(saveId)),
+  };
+}
+
+/**
+ * The current publication's entries a viewer may see listed: everything when the request
+ * gate is open, only core when it is closed (engine plan 54, D4 §1), and of those only what
+ * `playerId` may access (`null` for an anonymous viewer). `withheld` are entries on an epoch
+ * this server cannot run, listed as unavailable rather than dropped.
+ */
+export async function listedEntries(demo: ServerDemo, playerId: string | null) {
+  const open = await demo.runtime.check();
+  const view = demo.runtime.view();
+  const listed = (entry: EntryRow) =>
+    (open || entry.provenance === null) &&
+    accessibleIn([entry], playerId).has(entry.campaignId);
+  return {
+    entries: (view?.entries ?? []).filter(listed),
+    withheld: (view?.withheld ?? []).filter(listed),
+  };
+}
+
+/** The store's catalog narrowed to the campaigns `entries` (from `listedEntries`) can start. */
+export async function startableCatalog(
+  store: SessionStore,
+  entries: readonly EntryRow[],
+): Promise<Awaited<ReturnType<SessionStore["listCampaigns"]>>> {
+  const startable = new Set(entries.map((entry) => entry.campaignId));
+  const catalog = await store.listCampaigns();
+  return {
+    ...catalog,
+    campaigns: catalog.campaigns.filter((summary) =>
+      startable.has(summary.campaignId),
+    ),
   };
 }
 

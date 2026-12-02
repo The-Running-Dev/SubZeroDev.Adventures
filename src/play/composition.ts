@@ -16,7 +16,12 @@ import {
   type CatalogEntry,
   type StatBounds,
 } from "../../shared/campaign-registry";
-import { createRemoteSessionStore, fetchSaveIndex } from "./remote-store";
+import {
+  createContractSessionStore,
+  createRemoteSessionStore,
+  storeSurfaceFrom,
+  type StoreSurface,
+} from "./remote-store";
 import { browserStorageAvailable } from "./onboarding";
 // The router reads these before any play code loads, so they live in an engine-free module.
 export { hasSeenOnboarding, markOnboardingSeen } from "./onboarding";
@@ -194,9 +199,9 @@ interface CampaignsResponse {
  * cannot become a network call, so the save index is resolved up front here rather than
  * queried lazily through `SessionStore.listSaves()`: `/api/campaigns` carries the catalog
  * projection *and* the raw `CampaignSummary[]` `createRemoteSessionStore` wraps as its own
- * (now-async) `listCampaigns()`, and `/api/saves` seeds the save index. The index is a
- * `let`, refreshed after every `saveGame` -- the one piece of remote state this composition
- * owns rather than delegating to `remote-store.ts`.
+ * (now-async) `listCampaigns()`, and the store's own `listSaves()` seeds the save index. The
+ * index is a `let`, refreshed after every `saveGame` -- the one piece of remote state this
+ * composition owns rather than delegating to `remote-store.ts`.
  */
 /** `/api/saves` now serves the engine's own `listSaves` -- every save a profile has, sorted
  *  `savedAt` descending -- rather than a server-side query pre-collapsed to one row per
@@ -213,7 +218,10 @@ function latestSaveIdByCampaign(
   return index;
 }
 
-async function createRemoteBrowserDemo(apiUrl: string): Promise<BrowserDemo> {
+async function createRemoteBrowserDemo(
+  apiUrl: string,
+  surface: StoreSurface,
+): Promise<BrowserDemo> {
   const response = await fetch(`${apiUrl}/api/campaigns`, {
     credentials: "include",
   });
@@ -222,14 +230,21 @@ async function createRemoteBrowserDemo(apiUrl: string): Promise<BrowserDemo> {
   const { campaigns: all, summaries } =
     (await response.json()) as CampaignsResponse;
 
-  let saveIndex = latestSaveIdByCampaign(await fetchSaveIndex(apiUrl));
+  const remoteStore =
+    surface === "contract"
+      ? createContractSessionStore(apiUrl)
+      : createRemoteSessionStore(apiUrl, summaries);
+  // The server binds every profileId to the signed-in player, on either surface, so the
+  // one passed here is never read; it is a string only because list-saves requires one.
+  const readSaveIndex = async () =>
+    latestSaveIdByCampaign(await remoteStore.listSaves(""));
 
-  const remoteStore = createRemoteSessionStore(apiUrl, summaries);
+  let saveIndex = await readSaveIndex();
   const store: SessionStore = {
     ...remoteStore,
     saveGame: async (sessionId) => {
       const handle = await remoteStore.saveGame(sessionId);
-      saveIndex = latestSaveIdByCampaign(await fetchSaveIndex(apiUrl));
+      saveIndex = await readSaveIndex();
       return handle;
     },
   };
@@ -244,6 +259,15 @@ async function createRemoteBrowserDemo(apiUrl: string): Promise<BrowserDemo> {
   };
 }
 
-export async function createBrowserDemo(apiUrl?: string): Promise<BrowserDemo> {
-  return apiUrl ? createRemoteBrowserDemo(apiUrl) : createLocalBrowserDemo();
+/** `surface` defaults to the build's `VITE_STORE_SURFACE` (`"contract"` for the `/v1` wire,
+ *  REST otherwise); it only matters when `apiUrl` selects remote mode. */
+export async function createBrowserDemo(
+  apiUrl?: string,
+  surface: StoreSurface = storeSurfaceFrom(
+    import.meta.env.VITE_STORE_SURFACE as string | undefined,
+  ),
+): Promise<BrowserDemo> {
+  return apiUrl
+    ? createRemoteBrowserDemo(apiUrl, surface)
+    : createLocalBrowserDemo();
 }

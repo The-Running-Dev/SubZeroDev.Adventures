@@ -108,12 +108,16 @@ export async function createOidcProvider(
       return { url: url.toString(), state, stash: codeVerifier };
     },
 
-    async finish({ code, state, stash, redirectUri }) {
+    async finish({ code, state, stash, redirectUri, iss }) {
       if (!stash) throw new Error(`${name}: missing PKCE verifier`);
       const config = await configure();
       const currentUrl = new URL(redirectUri);
       currentUrl.searchParams.set("code", code);
       currentUrl.searchParams.set("state", state);
+      // An issuer that advertises `authorization_response_iss_parameter_supported` (Keycloak
+      // does) has `openid-client` require `iss` on the callback and match it against the
+      // issuer -- a mix-up defence (RFC 9207). Dropping it failed every members sign-in.
+      if (iss) currentUrl.searchParams.set("iss", iss);
       const tokens = await withProviderDetail(name, () =>
         oidc.authorizationCodeGrant(config, currentUrl, {
           pkceCodeVerifier: stash,

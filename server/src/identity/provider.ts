@@ -30,5 +30,8 @@ export interface IdentityProvider {
     state: string;
     stash?: string;
     redirectUri: string;
+    /** The issuer's `iss` callback parameter (RFC 9207), when it sent one. An issuer that
+     *  advertises it rejects a callback without it, so the route passes it through. */
+    iss?: string;
   }): Promise<ResolvedIdentity>;
 }

@@ -83,7 +83,11 @@ export function registerIdentityRoutes(
         return;
       }
 
-      const query = request.query as { code?: string; state?: string };
+      const query = request.query as {
+        code?: string;
+        state?: string;
+        iss?: string;
+      };
       const rawCookie = request.cookies[STATE_COOKIE];
       reply.clearCookie(STATE_COOKIE, { path: "/" });
       const saved: StateCookiePayload | undefined = rawCookie
@@ -107,6 +111,7 @@ export function registerIdentityRoutes(
           code: query.code,
           state: query.state,
           ...(saved.stash ? { stash: saved.stash } : {}),
+          ...(query.iss ? { iss: query.iss } : {}),
           redirectUri,
         });
       } catch (error) {

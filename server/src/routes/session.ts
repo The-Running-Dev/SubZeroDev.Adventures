@@ -240,13 +240,24 @@ export function registerSessionRoutes(
   app.delete(
     "/api/saves/:saveId",
     { preHandler: [auth, owned] },
-    async (request) => {
+    async (request, reply) => {
       const { saveId } = request.params as { saveId: string };
-      const body = request.body as { expectedSavedAt: string };
+      // A DELETE may arrive without a body, and the precondition is not optional: without it
+      // the engine cannot refuse a stale delete. Reading it unguarded answered a client
+      // mistake with a 500 TypeError.
+      const expectedSavedAt = (
+        request.body as { expectedSavedAt?: unknown } | null | undefined
+      )?.expectedSavedAt;
+      if (typeof expectedSavedAt !== "string" || expectedSavedAt === "") {
+        reply.code(400);
+        return {
+          error: { operation: "deleteSave", code: "missing_expected_saved_at" },
+        };
+      }
       await request.store.deleteSave(
         request.principal.playerId,
         saveId,
-        body.expectedSavedAt,
+        expectedSavedAt,
       );
       return { ok: true };
     },

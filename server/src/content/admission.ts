@@ -364,7 +364,9 @@ export async function recordDependencies(
 /**
  * The D4 §3 table: every route that can mint a session at revision 0 or insert an offline grant,
  * and the admission it gives the write. `admission.test.ts` fails when a route reaching
- * `createSession`, `branchSession`, `loadGame` or a grant insert is missing from it.
+ * `createSession`, `branchSession`, `loadGame` or a grant insert is missing from it -- the REST
+ * routes by their source, the contract wire (`routes/contract-surface.ts`) by its table. Both
+ * reach the store through `ownedStore`, so a wire route is gated exactly as its REST twin.
  */
 export const D4_ENTRY_POINTS = {
   "POST /api/sessions": "new",
@@ -372,4 +374,7 @@ export const D4_ENTRY_POINTS = {
   "POST /api/sessions/:id/branch": "derived",
   "POST /api/saves/:saveId/load": "derived",
   "POST /api/offline/sync": "derived from the grant",
+  "POST /v1/create-session": "new",
+  "POST /v1/branch-session": "derived",
+  "POST /v1/load-game": "derived",
 } as const;

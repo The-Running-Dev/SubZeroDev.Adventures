@@ -94,8 +94,8 @@ describe("persistent application routing", () => {
       </StrictMode>,
     );
     await screen.findByRole(
-      "link",
-      { name: /Play: The Bureaucracy/i },
+      "button",
+      { name: /The Bureaucracy/i },
       { timeout: 5000 },
     );
     await screen.findByRole("button", { name: /Signed in as Operator/i });

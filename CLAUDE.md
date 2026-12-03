@@ -170,8 +170,8 @@ log). It was deliberately left out of the image before issue #53.
 
 ## Visual Baselines — The One Real Gotcha
 
-`src/play/browser/__screenshots__/visual-baseline.browser.test.tsx/` holds 24 PNGs, one per
-snapshot, all suffixed `chromium-linux`. Four states of `/play/` and two of `/start`
+`src/play/browser/__screenshots__/visual-baseline.browser.test.tsx/` holds 28 PNGs, one per
+snapshot, all suffixed `chromium-linux`. Four states of `/play/`, the library home (`/`), and two of `/start`
 (`src/start/`, whose fixtures live alongside `PlayApp`'s in `src/play/browser/fixtures.tsx`
 rather than in a spec of their own — the screenshot directory is derived from the spec file's
 name, and a second one would have to be registered in the config exclusion below _and_ twice

@@ -37,9 +37,18 @@ reports that commit. The frontend rides `:latest` and is pulled by the same rede
 
 ## The frontend
 
-`adventures.subzerodev.com` is served by GitHub Pages, so only the API is routed through the tunnel. Moving
-the frontend to the VPS means adding `adventures-web` to `routes`, setting the repository variable
-`FRONTEND_HOST=vps`, and repointing that DNS record.
+`adventures.subzerodev.com` is the `adventures-web` container (nginx, `frontend/default.conf`), routed
+through the tunnel beside the API. Its DNS record was a CNAME to GitHub Pages until the cutover and is
+adopted by an `import` in `main.tf`. `public_route` pins the deploy health check to the API host; without
+it the module would poll the frontend, the first route key in sort order.
+
+The repository variable `FRONTEND_HOST=vps` makes `container.yml` build the frontend with the service
+worker enabled (`VITE_ENABLE_PWA`) and skips the GitHub Pages deploy. Verify the live host with
+`EXPECTED_BUILD_REVISION=<full sha> npm run verify:hosting -- https://adventures.subzerodev.com/`.
+
+Rollback: clear `FRONTEND_HOST`, re-run the Pages deploy, drop the `adventures` route and its import,
+`tofu state rm 'module.app.cloudflare_dns_record.route["adventures"]'`, point the record back at
+`the-running-dev.github.io` (proxied) and apply.
 
 ## Platform's edge
 

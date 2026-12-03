@@ -73,14 +73,22 @@ module "app" {
   repository    = "The-Running-Dev/SubZeroDev.Adventures"
   compose_files = ["docker-compose.yml", "compose.tunnel.yaml"]
 
-  # Only the API goes through the tunnel. adventures.subzerodev.com stays on GitHub Pages until
-  # FRONTEND_HOST is `vps` (container.yml), so its DNS record is not managed here.
+  # Both hosts go through the tunnel. `adventures` is the frontend container (nginx, frontend/default.conf),
+  # whose record was a CNAME to GitHub Pages until the VPS cutover and is adopted by the import below.
+  # Rollback: drop the `adventures` route and its import, `tofu state rm` the record, point the CNAME back at
+  # the-running-dev.github.io and clear the FRONTEND_HOST repository variable; see deploy/README.md, "The frontend".
   #
-  # The route points at Platform's edge (the `adventures-edge` stack, PassThrough mode), which forwards to
+  # The API route points at Platform's edge (the `adventures-edge` stack, PassThrough mode), which forwards to
   # adventures-api:8787. compose.tunnel.yaml attaches cloudflared to the edge's network at the address the
   # edge trusts; `adventures-edge-ingress` resolves on that network only. Rollback: set the route back to
   # "http://adventures-api:8787" and apply; see deploy/README.md, "Platform's edge".
-  routes = { adventures-api = "http://adventures-edge-ingress:8080" }
+  routes = {
+    adventures-api = "http://adventures-edge-ingress:8080"
+    adventures     = "http://adventures-web:8080"
+  }
+  # The deploy health check polls the API. Without this the module picks the first route key in sort
+  # order, which became the frontend once it joined the tunnel.
+  public_route = "adventures-api"
 
   image = {
     variable = "ADVENTURES_API_IMAGE"
@@ -130,6 +138,12 @@ moved {
 import {
   to = module.app.cloudflare_dns_record.route["adventures-api"]
   id = "e958380ca90211dfa0fc68c5c2df277f/3e88076223863a1e455fc166533c33df"
+}
+
+# The frontend's record predates this root (it pointed at GitHub Pages); adopted, then repointed at the tunnel.
+import {
+  to = module.app.cloudflare_dns_record.route["adventures"]
+  id = "e958380ca90211dfa0fc68c5c2df277f/b7e4c580d9e5906ba626bd3b294bcd98"
 }
 
 output "public_url" {

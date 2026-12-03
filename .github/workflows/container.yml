@@ -88,7 +88,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: The-Running-Dev/GitHub-ActionTemplates/actions/infra-deploy@c71f9720badd37b94b96da0c77633acc3a113647 # v2.2.0
+      - uses: The-Running-Dev/GitHub-ActionTemplates/actions/infra-deploy@a5f124ede36c9e823fc8a7092c791a662cb5b016 # v2.4.1
         with:
           app: adventures
           digest: ${{ needs.api.outputs.digest }}

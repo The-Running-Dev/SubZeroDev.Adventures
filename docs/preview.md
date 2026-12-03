@@ -1,10 +1,11 @@
 # Previewing UI changes without the CI round-trip
 
-The deployed site is a GitHub Pages build off `main` (`.github/workflows/deploy.yml`). That
-path is fine for shipping and bad for iterating: even at its measured ~50s it means a
-commit, a push, and a wait for every adjustment to a margin. Worse, a UI change made on
-Windows gets no local visual-regression signal at all (see "Baselines" below), so the first
-thing that notices a rendered-output change is CI, one push later.
+The deployed site is the `adventures-web` image built off `main`
+(`.github/workflows/container.yml`). That path is fine for shipping and bad for iterating:
+it means a commit, a push, an image build and a redeploy for every adjustment to a margin.
+Worse, a UI change made on Windows gets no local visual-regression signal at all (see
+"Baselines" below), so the first thing that notices a rendered-output change is CI, one
+push later.
 
 This document covers the two loops that avoid that, and the one thing that makes the
 CI round-trip cheap when you do have to take it.

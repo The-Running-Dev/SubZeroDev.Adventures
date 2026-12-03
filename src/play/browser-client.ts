@@ -96,10 +96,10 @@ export class BrowserClient {
   ): Promise<{ state: PlayState; result: SessionActionResult }> {
     const result = await this.submitAction(state.sessionId, actionId, params);
     return {
-      state: await this.read({
-        sessionId: state.sessionId,
-        scene: result.scene ?? state.scene,
-      }),
+      state: await this.read(
+        { sessionId: state.sessionId, scene: result.scene ?? state.scene },
+        state.strings,
+      ),
       result,
     };
   }
@@ -128,11 +128,21 @@ export class BrowserClient {
     return this.loadGame(saveId);
   }
 
-  private async read(handle: SessionHandle): Promise<PlayState> {
-    const [scene, view, strings] = await Promise.all([
-      this.store.getScene(handle.sessionId),
+  /**
+   * Every handle already carries its scene, and a session's string table is its campaign's
+   * and never changes, so a turn only reads the view. Each request here counts against the
+   * edge's per-caller budget (Platform's game-edge, 60 a minute), and a turn that also
+   * refetched the scene and strings spent most of it: steady play hit `429` within about a
+   * dozen turns and surfaced as "That action could not be completed".
+   */
+  private async read(
+    handle: SessionHandle,
+    knownStrings?: StringTable,
+  ): Promise<PlayState> {
+    const { scene } = handle;
+    const [view, strings] = await Promise.all([
       this.store.getView(handle.sessionId),
-      this.store.getStrings(handle.sessionId),
+      knownStrings ?? this.store.getStrings(handle.sessionId),
     ]);
     return {
       sessionId: handle.sessionId,

@@ -273,6 +273,26 @@ describe("BrowserClient — the API coverage checklist (09-clients.md §4, W61.8
     );
   });
 
+  it("submit — a turn reads only the view, not the scene or strings again", async () => {
+    const store = (await createBrowserDemo()).store;
+    const getScene = vi.spyOn(store, "getScene");
+    const getStrings = vi.spyOn(store, "getStrings");
+    const getView = vi.spyOn(store, "getView");
+    const client = new BrowserClient(store);
+    const started = await client.createSession({
+      campaignId: "bulgaria-bureaucracy",
+      seed: SEED,
+    });
+    getStrings.mockClear();
+    getView.mockClear();
+    const next = (await client.submit(started, "wait")).state;
+    expect(getScene).not.toHaveBeenCalled();
+    expect(getStrings).not.toHaveBeenCalled();
+    expect(getView).toHaveBeenCalledTimes(1);
+    expect(next.scene).toEqual(await store.getScene(started.sessionId));
+    expect(next.strings).toEqual(await store.getStrings(started.sessionId));
+  });
+
   it("8. previewAction — returns a prospective scene without changing the session", async () => {
     const client = await makeBrowserClient();
     const started = await client.createSession({

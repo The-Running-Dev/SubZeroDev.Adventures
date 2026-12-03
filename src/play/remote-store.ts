@@ -30,6 +30,45 @@ import {
   type ContractOperationBinding,
 } from "../../shared/contract-operations";
 
+/** The longest `Retry-After` worth waiting out in place of failing the request. */
+const MAX_RETRY_AFTER_SECONDS = 60;
+const MAX_RATE_LIMIT_RETRIES = 2;
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * `fetch`, waiting out the edge's `429`. Platform's game-edge sits in front of this API and
+ * counts every request per caller (60 a minute); one it refuses never reaches the server and
+ * is not counted, so sending the same request again after `Retry-After` is safe for any
+ * method, an action submission included. Without this, steady play surfaced the refusal as a
+ * failed action. A `429` with no usable `Retry-After`, or past the retry budget, is returned
+ * as-is for the caller's ordinary error path.
+ */
+export async function fetchWithinBudget(
+  input: string,
+  init: RequestInit,
+  wait: (ms: number) => Promise<void> = sleep,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(input, init);
+    if (response.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES)
+      return response;
+    // `Number(null)` is 0, so a missing header has to be refused before the conversion.
+    const header = response.headers.get("retry-after");
+    const seconds =
+      header === null || header.trim() === "" ? NaN : Number(header);
+    if (
+      !Number.isFinite(seconds) ||
+      seconds < 0 ||
+      seconds > MAX_RETRY_AFTER_SECONDS
+    )
+      return response;
+    await response.body?.cancel().catch(() => undefined);
+    await wait(Math.max(seconds, 1) * 1000);
+  }
+}
+
 interface ApiErrorBody {
   error?: { operation?: string; code?: string };
 }
@@ -39,7 +78,7 @@ async function apiFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchWithinBudget(`${baseUrl}${path}`, {
     ...init,
     credentials: "include",
     // Only when there's actually a body -- Fastify's JSON parser rejects a declared
@@ -195,12 +234,15 @@ export function createContractSessionStore(baseUrl: string): SessionStore {
     binding: ContractOperationBinding,
     body: Record<string, unknown>,
   ): Promise<unknown> {
-    const response = await fetch(`${baseUrl}/v1/${binding.operation}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    const response = await fetchWithinBudget(
+      `${baseUrl}/v1/${binding.operation}`,
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
+    );
     if (!response.ok) {
       const error: ContractErrorBody | undefined = await response
         .json()

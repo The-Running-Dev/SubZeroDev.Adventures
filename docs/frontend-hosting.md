@@ -77,9 +77,9 @@ proxied through this container. The matchers that decide all of this are in
    No new deployment credential is required.
 6. Record the tested SHA, TLS/routing/auth results and rollback target in PR 3.
    Only then remove the source `public/404.html` and the `spa_redirect` repair
-   from `index.html`, update their tests and verify again. The container already
-   excludes the redirect 404; source compatibility stays for GitHub during the
-   transition. PWA work follows the verified host migration.
+   from `index.html`, update their tests and verify again. Done 2026-12-03, after
+   `verify:hosting` passed 40/40 against the live host at 49d4c6a. PWA work
+   follows the verified host migration.
 
 ## Validation and rollback
 
@@ -126,7 +126,7 @@ in Bulgarian, private-data cache exclusion, and update protection using real Chr
 The build is test-only; deploy the frontend through the normal GitOps image workflow.
 
 Known and retained: `index.html` links the manifest on every build, not only an enabled
-one. A browser can therefore still install a standalone window from GitHub Pages or the
-preview host, where no worker is registered and nothing is cached — that install is
-entirely network-dependent. Gating the link would mean generating `index.html` per host
-for the short remainder of the Pages window, so the flag stays on registration alone.
+one. A browser can therefore still install a standalone window from the preview host,
+where no worker is registered and nothing is cached — that install is entirely
+network-dependent. Gating the link would mean generating `index.html` per host, so the
+flag stays on registration alone.

@@ -23,7 +23,6 @@ ARG VITE_API_URL=https://adventures-api.subzerodev.com
 ARG ADVENTURES_BUILD_REVISION=development
 ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run test:build \
-    && rm -f dist/404.html \
     && printf '%s\n' "$ADVENTURES_BUILD_REVISION" > dist/__build-id
 
 FROM ${NGINX_IMAGE} AS runtime

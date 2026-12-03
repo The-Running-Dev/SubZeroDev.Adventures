@@ -2,8 +2,9 @@ name: Deploy
 
 # Builds the frontend and deploys dist/ to GitHub Pages from main through the shared pages
 # workflow. Pull requests only build. Skipped entirely once FRONTEND_HOST is `vps`, when
-# container.yml serves the frontend instead. public/404.html carries its own client-side
-# routing redirect, so the workflow's single-page-app 404 is left off.
+# container.yml serves the frontend instead. The source no longer carries a client-side
+# routing redirect, so a Pages build from main serves only the root path; rolling back to
+# Pages means a revision from before that redirect was removed (docs/frontend-hosting.md).
 
 on:
   push:

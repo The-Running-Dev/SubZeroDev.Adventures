@@ -650,7 +650,7 @@ header and identity. The approved frontend/PWA handoff requires routing first.
 
 Chosen: `react-router` in declarative library mode, with lazy routes beneath one shell;
 shared theme and account providers outlive route transitions. GitHub Pages URL repair
-remains until the hosting migration is verified.
+remained until the hosting migration was verified, and was removed on 2026-12-03 once it was.
 
 Rejected: hand-written history dispatch (duplicates routing and link semantics), hash URLs
 (changes existing links), and a framework/SSR conversion (outside the approved scope).

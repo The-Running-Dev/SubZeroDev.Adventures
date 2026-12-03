@@ -139,15 +139,28 @@
     justify-content: space-between;
     gap: var(--space-2);
   }
+  /* The selects name their own state ("DOS Blue", "English"), so on a phone their
+     visible labels only cost a row; they stay in the accessibility tree as each
+     select's name. */
   .app-preferences .system-bar-label {
-    font-size: 0.75rem;
+    border: 0;
+    clip-path: inset(50%);
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    padding: 0;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
   }
   .app-preferences .system-bar-group {
-    flex: 1 1 8rem;
+    flex: 1 1 7rem;
     min-width: 0;
-    gap: var(--space-1);
+    gap: 0;
   }
   .app-preferences select {
+    font-size: 0.8125rem;
+    padding-block: 0.35rem;
     width: 100%;
   }
   .app-header .system-bar-nav {

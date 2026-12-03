@@ -4,6 +4,7 @@ import { clearEmulatedMedia, emulateMedia } from "../../test/browser/cdp";
 import {
   reachAuthoringWizard,
   reachEnded,
+  reachLibrary,
   reachPersistenceWarning,
   reachPlaying,
   reachStartLanding,
@@ -145,6 +146,23 @@ describe("visual baseline (W65.5)", () => {
       await expect
         .element(page.elementLocator(container))
         .toMatchScreenshot(`start-landing-${width}`, SCREENSHOT_OPTIONS);
+    });
+
+    // The library home, the page the disk-library restore is about: before it had a baseline
+    // of its own, a redesign replaced it wholesale and nothing failed.
+    it(`library at ${width}px`, async () => {
+      await page.viewport(width, 900);
+      const { container } = await reachLibrary();
+      // The permalink spells out the test server's origin, whose port is not ours to pin.
+      for (const el of container.querySelectorAll<HTMLElement>(
+        ".briefing-permalink",
+      )) {
+        el.style.display = "none";
+      }
+      resetScroll();
+      await expect
+        .element(page.elementLocator(container))
+        .toMatchScreenshot(`library-${width}`, SCREENSHOT_OPTIONS);
     });
 
     it(`authoring-wizard at ${width}px`, async () => {

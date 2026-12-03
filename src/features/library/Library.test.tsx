@@ -119,6 +119,9 @@ beforeEach(() => {
     }),
   );
 });
+// A disk on the shelf is a toggle button named by its whole label ("DISK 01 // FEATURED
+// First 10 min ..."); only the selected disk's briefing carries the link that loads it.
+const disk = (title: string) => new RegExp(String.raw`\b${title}\b`);
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -130,7 +133,11 @@ describe("library home", () => {
   it("shows public stats from the API, filters actual featured metadata and excludes hidden campaigns", async () => {
     const user = userEvent.setup();
     render(<App apiUrl="https://api.test" />);
-    await screen.findByRole("link", { name: "Play: First" });
+    const first = await screen.findByRole("button", { name: disk("First") });
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("link", { name: "Load selected adventure: First" }),
+    ).toHaveAttribute("href", "/play/First");
     expect(screen.queryByText("Secret intro")).not.toBeInTheDocument();
     expect(screen.getByText("42")).toBeVisible();
     expect(
@@ -140,18 +147,40 @@ describe("library home", () => {
       screen.getByRole("combobox", { name: "Show" }),
       "featured",
     );
-    expect(screen.getByRole("link", { name: "Play: First" })).toBeVisible();
+    expect(screen.getByRole("button", { name: disk("First") })).toBeVisible();
     expect(
-      screen.queryByRole("link", { name: "Play: Latest" }),
+      screen.queryByRole("button", { name: disk("Latest") }),
     ).not.toBeInTheDocument();
+  });
+  it("opens the briefing of the disk the visitor selects, and only that one", async () => {
+    const user = userEvent.setup();
+    render(<App apiUrl="https://api.test" />);
+    await user.click(
+      await screen.findByRole("button", { name: disk("Latest") }),
+    );
+    expect(
+      screen.getByRole("button", { name: disk("Latest") }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: disk("First") })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(
+      screen.getByRole("link", { name: "Load selected adventure: Latest" }),
+    ).toHaveAttribute("href", "/play/Latest");
+    expect(
+      screen.queryByRole("link", { name: "Load selected adventure: First" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Story Latest")).toBeVisible();
+    expect(screen.queryByText("Story First")).not.toBeInTheDocument();
   });
   it("shows a campaign published while the visitor was elsewhere on their next return, with no page reload (issue #27)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const user = userEvent.setup();
     render(<App apiUrl="https://api.test" />);
-    await screen.findByRole("link", { name: "Play: First" });
+    await screen.findByRole("button", { name: disk("First") });
     expect(
-      screen.queryByRole("link", { name: "Play: Fresh" }),
+      screen.queryByRole("button", { name: disk("Fresh") }),
     ).not.toBeInTheDocument();
 
     // Published server-side after the catalog was first read, and more than the
@@ -162,13 +191,13 @@ describe("library home", () => {
     await user.click(within(nav).getByRole("link", { name: "Standings" }));
     await waitFor(() =>
       expect(
-        screen.queryByRole("link", { name: "Play: First" }),
+        screen.queryByRole("button", { name: disk("First") }),
       ).not.toBeInTheDocument(),
     );
     await user.click(within(nav).getByRole("link", { name: "Disk library" }));
 
     expect(
-      await screen.findByRole("link", { name: "Play: Fresh" }),
+      await screen.findByRole("button", { name: disk("Fresh") }),
     ).toBeVisible();
   });
   it("uses the latest real save and keeps personal achievements separate from public aggregates", async () => {
@@ -179,6 +208,10 @@ describe("library home", () => {
     ).closest("section")!;
     await within(section).findByRole("link", { name: "Continue: Latest" });
     expect(within(section).queryByText("First")).not.toBeInTheDocument();
+    // A disk with a save of its own offers to resume it rather than start over.
+    expect(
+      screen.getByRole("link", { name: "Resume saved run: First" }),
+    ).toHaveAttribute("href", "/play/First");
     const record = (
       await screen.findByRole("heading", { name: "Your record · Ada" })
     ).closest("section")!;
@@ -194,7 +227,7 @@ describe("library home", () => {
   it("localizes controls without translating authored stories or resetting search", async () => {
     const user = userEvent.setup();
     render(<App apiUrl="https://api.test" />);
-    await screen.findByRole("link", { name: "Play: First" });
+    await screen.findByRole("button", { name: disk("First") });
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "First" },
     });
@@ -205,7 +238,12 @@ describe("library home", () => {
     expect(
       screen.getByRole("searchbox", { name: "Намери приключение" }),
     ).toHaveValue("First");
-    expect(screen.getByRole("link", { name: "Играй: First" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Зареди избраното приключение: First" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^ДИСК 01 \/\/ .*First/ }),
+    ).toBeVisible();
     expect(screen.getByText("Story First")).toBeVisible();
   });
   it("drops a signed-in-only filter when the session ends rather than showing an empty shelf", async () => {
@@ -218,13 +256,13 @@ describe("library home", () => {
       "started",
     );
     expect(
-      screen.queryByRole("link", { name: "Play: Latest" }),
+      screen.queryByRole("button", { name: disk("Latest") }),
     ).not.toBeInTheDocument();
     member = false;
     await user.click(screen.getByRole("button", { name: /Signed in as Ada/i }));
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(
-      await screen.findByRole("link", { name: "Play: Latest" }),
+      await screen.findByRole("button", { name: disk("Latest") }),
     ).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Show" })).toHaveValue("all");
   });
@@ -235,7 +273,7 @@ describe("library home", () => {
     await screen.findAllByRole("alert");
     expect(screen.queryByText("0")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: "Play: First" }),
+      screen.queryByRole("button", { name: disk("First") }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeVisible();
   });

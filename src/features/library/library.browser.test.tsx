@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.removeItem("subzerodev.play.locale.v1");
 });
 it.each([320, 390, 1280])(
-  "renders the Bulgarian library and authored campaign cards at %dpx",
+  "renders the Bulgarian library and authored disk shelf at %dpx",
   async (width) => {
     localStorage.setItem("subzerodev.play.locale.v1", "bg");
     await page.viewport(width, 900);
@@ -17,10 +17,13 @@ it.each([320, 390, 1280])(
     await screen.findByRole("heading", {
       name: "Следващото ти лошо решение те чака.",
     });
-    await screen.findByRole("link", { name: /Играй.*The Bureaucracy/ });
+    (await screen.findByRole("button", { name: /The Bureaucracy/ })).click();
+    await screen.findByRole("link", {
+      name: /Зареди избраното приключение.*The Bureaucracy/,
+    });
     assertNoHorizontalOverflow();
     for (const control of document.querySelectorAll(
-      ".library-page input, .library-page select, .campaign-card-actions a",
+      ".library-page input, .library-page select, .library-toolbar a, .briefing-actions a, .dossier",
     )) {
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }

@@ -1,9 +1,10 @@
 import { render } from "../../test/render";
-import { screen } from "@testing-library/react";
+import { render as renderBare, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import PlayApp from "../PlayApp";
 import { StartPage } from "../../start/StartPage";
+import { App } from "../../app/App";
 
 /**
  * Shared real-UI state fixtures for W65's accessibility (W65.4) and visual
@@ -179,6 +180,33 @@ export function reachStartLanding(): Reached {
   localStorage.setItem("subzerodev.play.theme.v1", "dos");
   const user = userEvent.setup();
   const { container, unmount } = render(<StartPage />);
+  return { container, unmount, user };
+}
+
+/**
+ * The library home (`/`) inside the real application shell, in the disk-library dress: the
+ * archive heading, the toolbar, the numbered disk shelf and the first disk's briefing folded
+ * open. No API is configured, so the shelf is the committed fixture catalog and nothing
+ * signed-in (continue playing, the record and network panels) renders -- the capture is a
+ * function of the CSS and that catalog. Rendered into the same baseline set for the reason
+ * given above `reachStartLanding`.
+ */
+export async function reachLibrary(): Promise<Reached> {
+  localStorage.setItem("subzerodev.play.theme.v1", "dos");
+  localStorage.setItem("subzerodev.play.locale.v1", "en");
+  // A first-ever visit belongs to the getting-started wizard, not the library.
+  localStorage.setItem("subzerodev.play.onboarding-seen.v1", "1");
+  const user = userEvent.setup();
+  // `<App />` brings its own router, so it bypasses the harness wrapper's MemoryRouter.
+  const { container, unmount } = renderBare(<App />);
+  // The home route and its catalog both load lazily, so this waits longer than the default.
+  // No colon in the pattern: in a real browser the visually-hidden ": <title>" span is
+  // absolutely positioned, so it computes as a block and joins the name after a space.
+  await screen.findByRole(
+    "link",
+    { name: /^Load selected adventure\b/ },
+    { timeout: 10_000 },
+  );
   return { container, unmount, user };
 }
 

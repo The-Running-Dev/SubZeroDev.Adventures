@@ -127,7 +127,11 @@ jobs:
 
   offline-e2e:
     name: offline-e2e
-    timeout-minutes: 8
+    # The job budget absorbs runner setup, which this job does not control: on 2026-12-03
+    # `playwright install --with-deps` spent 6.6 minutes in apt alone and an 8-minute job
+    # limit cancelled a run whose test had already passed. The test's own bound stays tight
+    # on its step below, so a hung browser still fails in minutes, not at the job ceiling.
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -155,7 +159,9 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix server
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 12
       - run: npm run build --prefix server
       - run: npm run migrate --prefix server up
       - name: Verify durable offline play and authoritative synchronization
+        timeout-minutes: 5
         run: npm run test:offline

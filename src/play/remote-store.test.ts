@@ -5,7 +5,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionStoreError } from "@the-running-dev/game-engine";
 import { createBrowserDemo } from "./composition";
-import { createContractSessionStore, storeSurfaceFrom } from "./remote-store";
+import {
+  createContractSessionStore,
+  fetchWithinBudget,
+  storeSurfaceFrom,
+} from "./remote-store";
 
 interface Sent {
   url: string;
@@ -165,5 +169,69 @@ describe("createBrowserDemo on the contract surface", () => {
       "https://api.test/api/campaigns",
       "https://api.test/api/saves",
     ]);
+  });
+});
+
+describe("fetchWithinBudget", () => {
+  function stubSequence(
+    answers: { status: number; retryAfter?: string }[],
+  ): string[] {
+    const sent: string[] = [];
+    let index = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        sent.push(url);
+        const { status, retryAfter } =
+          answers[Math.min(index++, answers.length - 1)]!;
+        return new Response(JSON.stringify({ code: "RateLimited" }), {
+          status,
+          headers:
+            retryAfter === undefined ? {} : { "retry-after": retryAfter },
+        });
+      }),
+    );
+    return sent;
+  }
+
+  it("waits out the edge's Retry-After and sends the same request again", async () => {
+    const sent = stubSequence([
+      { status: 429, retryAfter: "7" },
+      { status: 200 },
+    ]);
+    const waits: number[] = [];
+    const response = await fetchWithinBudget(
+      "https://api.test/api/sessions/s1/actions",
+      { method: "POST" },
+      async (ms) => {
+        waits.push(ms);
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(waits).toEqual([7000]);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("gives the 429 back once the retries are spent", async () => {
+    const sent = stubSequence([{ status: 429, retryAfter: "1" }]);
+    const response = await fetchWithinBudget(
+      "https://api.test/x",
+      {},
+      async () => {},
+    );
+    expect(response.status).toBe(429);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("does not wait on a 429 without a usable Retry-After", async () => {
+    for (const retryAfter of [undefined, "soon", "600"]) {
+      const sent = stubSequence([{ status: 429, retryAfter }]);
+      const wait = vi.fn(async () => {});
+      expect(
+        (await fetchWithinBudget("https://api.test/x", {}, wait)).status,
+      ).toBe(429);
+      expect(wait).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(1);
+    }
   });
 });

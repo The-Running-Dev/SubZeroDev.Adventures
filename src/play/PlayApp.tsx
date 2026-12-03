@@ -7,6 +7,7 @@ import {
   type JourneyEntry,
 } from "../features/play/StatusConsole";
 import { useQueryClient } from "@tanstack/react-query";
+import { SessionStoreError } from "@the-running-dev/game-engine";
 import { useTranslation } from "react-i18next";
 import { ResourceState } from "../components/ResourceState";
 import { ApiError } from "../api/client";
@@ -451,8 +452,18 @@ function PlayAppReady({
       setArrivalChoice(undefined);
       setJourney([{ excerpt: excerpt(next.scene.body.text) }]);
       setBbsResetToken((resetToken) => resetToken + 1);
-    } catch {
-      if (runToken.current === token) setMessage("resumeError");
+    } catch (error) {
+      if (runToken.current === token)
+        setMessage(
+          // The save was taken under a campaign version the server no longer publishes,
+          // so retrying it can never succeed; the error view offers a fresh run instead.
+          error instanceof SessionStoreError &&
+            // A server content refusal (`server/src/content/admission.ts`), outside the
+            // engine's own code union; `remote-store.ts` passes the wire code through as-is.
+            (error.code as string) === "campaign_version_unavailable"
+            ? "resumeVersionUnavailable"
+            : "resumeError",
+        );
     } finally {
       if (runToken.current === token) setBusy(false);
     }
@@ -650,17 +661,31 @@ function PlayAppReady({
     return message ? (
       <section className="play-load-error" role="alert">
         <p>{t(message)}</p>
-        <button
-          className="app-button"
-          disabled={busy}
-          onClick={() => {
-            const saveId = demo.findLocalSave(initialCampaignId);
-            if (saveId) void resume(initialCampaignId, saveId);
-            else void start(initialCampaignId);
-          }}
-        >
-          {t("retry")}
-        </button>
+        {message !== "resumeVersionUnavailable" && (
+          <button
+            className="app-button"
+            disabled={busy}
+            onClick={() => {
+              const saveId = demo.findLocalSave(initialCampaignId);
+              if (saveId) void resume(initialCampaignId, saveId);
+              else void start(initialCampaignId);
+            }}
+          >
+            {t("retry")}
+          </button>
+        )}
+        {/* A save that cannot load must never lock a player out of the adventure itself:
+            the saved run stays on the server, and a fresh run's save becomes the newest. */}
+        {(message === "resumeError" ||
+          message === "resumeVersionUnavailable") && (
+          <button
+            className="app-button"
+            disabled={busy}
+            onClick={() => void start(initialCampaignId)}
+          >
+            {t("startNewRun")}
+          </button>
+        )}
         <Link to="/">{t("library")}</Link>
       </section>
     ) : (

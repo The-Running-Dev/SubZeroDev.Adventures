@@ -11,7 +11,12 @@ import {
   it,
   vi,
 } from "vitest";
+import {
+  SessionStoreError,
+  type SessionStoreErrorCode,
+} from "@the-running-dev/game-engine";
 import PlayApp from "./PlayApp";
+import { BrowserClient } from "./browser-client";
 import manifestJson from "../../public/campaigns/manifest.json";
 import whatWouldLuciferDoJson from "../../public/campaigns/what-would-lucifer-do.json";
 import whatWouldLuciferDoEngineersCutJson from "../../public/campaigns/what-would-lucifer-do-engineers-cut.json";
@@ -196,6 +201,74 @@ describe("PlayApp cabinet presentation", () => {
       ).not.toBeInTheDocument();
     } finally {
       window.history.pushState({}, "", originalLocation);
+    }
+  });
+
+  it("offers a fresh run when a /play/<id> save belongs to a retired campaign version, instead of a retry that can never succeed", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<PlayApp />);
+    await screen.findByRole("heading", { name: "Adventure disk library" });
+    await user.click(screen.getByRole("button", { name: /The Bureaucracy/i }));
+    await user.click(screen.getByRole("button", { name: "Load" }));
+    await screen.findByRole("button", {
+      name: /Wait for the municipal registry/i,
+    });
+    unmount();
+
+    // What the deployed API answers (409) once the save's campaign version is unpublished.
+    const load = vi
+      .spyOn(BrowserClient.prototype, "loadGame")
+      .mockRejectedValue(
+        new SessionStoreError(
+          "loadGame",
+          "campaign_version_unavailable" as SessionStoreErrorCode,
+        ),
+      );
+    try {
+      render(<PlayApp initialCampaignId="bulgaria-bureaucracy" />);
+      expect(
+        await screen.findByText(/belongs to an earlier edition/i),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Retry" }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Start a new run" }));
+      expect(
+        await screen.findByRole("heading", { name: "The Bureaucracy" }),
+      ).toBeVisible();
+      await findSceneBody(/./);
+      expect(load).toHaveBeenCalledTimes(1);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
+  it("keeps Retry beside a fresh run when a /play/<id> save fails for any other reason", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<PlayApp />);
+    await screen.findByRole("heading", { name: "Adventure disk library" });
+    await user.click(screen.getByRole("button", { name: /The Bureaucracy/i }));
+    await user.click(screen.getByRole("button", { name: "Load" }));
+    await screen.findByRole("button", {
+      name: /Wait for the municipal registry/i,
+    });
+    unmount();
+
+    const load = vi
+      .spyOn(BrowserClient.prototype, "loadGame")
+      .mockRejectedValue(new SessionStoreError("loadGame", "storage_failure"));
+    try {
+      render(<PlayApp initialCampaignId="bulgaria-bureaucracy" />);
+      expect(
+        await screen.findByText("This saved run could not be loaded."),
+      ).toBeVisible();
+      expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Start a new run" }),
+      ).toBeVisible();
+    } finally {
+      load.mockRestore();
     }
   });
 

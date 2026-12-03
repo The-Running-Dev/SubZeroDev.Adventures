@@ -50,6 +50,9 @@ export const resources = {
         "Progress could not be saved to the server. Keep this tab open and reconnect before leaving.",
       startError: "This story could not start.",
       resumeError: "This saved run could not be loaded.",
+      resumeVersionUnavailable:
+        "This saved run belongs to an earlier edition of the adventure that is no longer available.",
+      startNewRun: "Start a new run",
       rejected: "That action was rejected. The scene has not changed.",
       actionError: "That action could not be completed.",
       saving: "SAVING…",
@@ -250,6 +253,9 @@ export const resources = {
         "Напредъкът не е запазен на сървъра. Остави този раздел отворен и възстанови връзката, преди да излезеш.",
       startError: "Историята не можа да започне.",
       resumeError: "Запазената игра не можа да бъде заредена.",
+      resumeVersionUnavailable:
+        "Тази запазена игра е от по-ранно издание на приключението, което вече не е достъпно.",
+      startNewRun: "Започни нова игра",
       rejected: "Действието е отхвърлено. Сцената не е променена.",
       actionError: "Действието не можа да бъде изпълнено.",
       saving: "ЗАПАЗВАНЕ…",

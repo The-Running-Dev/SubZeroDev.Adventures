@@ -17,7 +17,15 @@ it.each([320, 390, 1280])(
     await screen.findByRole("heading", {
       name: "Следващото ти лошо решение те чака.",
     });
-    (await screen.findByRole("button", { name: /The Bureaucracy/ })).click();
+    // The shelf appears only once the local catalog has fetched and validated every fixture
+    // campaign in public/campaigns/; the first, cold render can outlast the 1 s default.
+    (
+      await screen.findByRole(
+        "button",
+        { name: /The Bureaucracy/ },
+        { timeout: 10_000 },
+      )
+    ).click();
     await screen.findByRole("link", {
       name: /Зареди избраното приключение.*The Bureaucracy/,
     });

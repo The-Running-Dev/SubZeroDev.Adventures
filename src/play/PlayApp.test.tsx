@@ -26,6 +26,8 @@ import bulgariaReturnJson from "../../public/campaigns/bulgaria-return.json";
 import bulgariaDrivingJson from "../../public/campaigns/bulgaria-driving.json";
 import bulgariaInheritanceJson from "../../public/campaigns/bulgaria-inheritance.json";
 import bulgariaEnterpriseJson from "../../public/campaigns/bulgaria-enterprise.json";
+import bulgarianAdventuresJson from "../../public/campaigns/bulgarian-adventures.json";
+import bulgarianAdventuresMaximumAbsurdityJson from "../../public/campaigns/bulgarian-adventures-maximum-absurdity.json";
 import sakiQuestJson from "../../public/campaigns/saki-quest-for-redemption.json";
 import gettingStartedJson from "../../public/campaigns/getting-started.json";
 import gettingStartedSideQuestJson from "../../public/campaigns/getting-started-side-quest.json";
@@ -44,6 +46,9 @@ const exportedCampaigns: Readonly<Record<string, unknown>> = {
   "bulgaria-driving.json": bulgariaDrivingJson,
   "bulgaria-inheritance.json": bulgariaInheritanceJson,
   "bulgaria-enterprise.json": bulgariaEnterpriseJson,
+  "bulgarian-adventures.json": bulgarianAdventuresJson,
+  "bulgarian-adventures-maximum-absurdity.json":
+    bulgarianAdventuresMaximumAbsurdityJson,
   "saki-quest-for-redemption.json": sakiQuestJson,
   "getting-started.json": gettingStartedJson,
   "getting-started-side-quest.json": gettingStartedSideQuestJson,
@@ -121,7 +126,7 @@ describe("PlayApp cabinet presentation", () => {
     expect(dossier).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getByText(
-        "Municipal, cadastral, archive, notary, and translation routes through one determined folder.",
+        "Municipal, cadastral, archive, notary, and translation routes through one determined folder — now with more offices, more stamps, and considerably more ways to lose an afternoon.",
       ),
     ).toHaveClass("dossier-description");
     expect(screen.getByRole("button", { name: "Load" })).toBeVisible();

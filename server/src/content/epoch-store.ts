@@ -198,15 +198,23 @@ export async function loadCurrent(
     campaign_version: string;
     catalog: PortableCatalog;
     provenance: CampaignProvenance | null;
-    digest: string;
+    digest: string | null;
   }>(
     `select pe.campaign_id, pe.campaign_version, pe.catalog, pe.provenance, e.digest
        from content_publication_entries pe
-       join content_epochs e
+       left join content_epochs e
          on e.campaign_id = pe.campaign_id and e.campaign_version = pe.campaign_version
       where pe.publication_id = $1 order by pe.position`,
     [head.publication_id],
   );
+  // The foreign key makes this unreachable on an intact database. A partial restore, or one
+  // with constraints off, can still leave a current entry naming no epoch; an inner join
+  // would quietly serve a smaller catalog, so the boot fails instead (#132).
+  const orphan = rows.find((row) => row.digest === null);
+  if (orphan)
+    throw new Error(
+      `content publication "${head.publication_id}" names campaign "${orphan.campaign_id}" version "${orphan.campaign_version}", which content_epochs does not hold`,
+    );
   return {
     publicationId: head.publication_id,
     stateSeq: Number(head.state_seq),
@@ -215,7 +223,7 @@ export async function loadCurrent(
       campaignVersion: row.campaign_version,
       catalog: row.catalog,
       provenance: row.provenance,
-      digest: row.digest,
+      digest: row.digest!,
     })),
   };
 }

@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
+  digestManifestResolution,
   digestPortableCampaign,
   type PortableCampaign,
   type PortableCampaignAttachment,
@@ -35,6 +36,25 @@ async function readVerifiedCampaign(
     );
   }
   return portable;
+}
+
+/** A manifest's `resolution` becomes a usable content identity only once every campaign it
+ *  names has matched its own entry digest -- so this runs after `readVerifiedCampaign`, never
+ *  in place of it. A missing resolution is refused like a wrong one: the recipe covers the
+ *  ordered `{id, version, digest}` entries and the attachments, and a manifest without it
+ *  claims no identity to verify. */
+function verifyManifestResolution(
+  manifest: PortableManifestWithExtensions,
+): void {
+  const resolution = digestManifestResolution(
+    manifest.campaigns,
+    manifest.attachments,
+  );
+  if (manifest.resolution !== resolution) {
+    throw new Error(
+      `manifest resolution does not match its verified campaign digests (expected ${manifest.resolution}, got ${resolution})`,
+    );
+  }
 }
 
 export interface LoadedContent {
@@ -80,18 +100,17 @@ export function createDiskCampaignSource(dir?: string): CampaignSource {
     async load() {
       const manifest =
         await readJson<PortableManifestWithExtensions>("manifest.json");
-      const [campaigns, extensions] = await Promise.all([
-        Promise.all(
-          manifest.campaigns.map((entry) =>
-            readVerifiedCampaign(entry, readJson),
-          ),
+      const campaigns = await Promise.all(
+        manifest.campaigns.map((entry) =>
+          readVerifiedCampaign(entry, readJson),
         ),
-        Promise.all(
-          (manifest.extensions ?? []).map((fileName) =>
-            readJson<PortableExtension>(fileName),
-          ),
+      );
+      verifyManifestResolution(manifest);
+      const extensions = await Promise.all(
+        (manifest.extensions ?? []).map((fileName) =>
+          readJson<PortableExtension>(fileName),
         ),
-      ]);
+      );
       return {
         campaigns,
         extensions,
@@ -169,18 +188,17 @@ export function createHttpCampaignSource(
     async load() {
       const manifest =
         await readJson<PortableManifestWithExtensions>("manifest.json");
-      const [campaigns, extensions] = await Promise.all([
-        Promise.all(
-          manifest.campaigns.map((entry) =>
-            readVerifiedCampaign(entry, readJson),
-          ),
+      const campaigns = await Promise.all(
+        manifest.campaigns.map((entry) =>
+          readVerifiedCampaign(entry, readJson),
         ),
-        Promise.all(
-          (manifest.extensions ?? []).map((fileName) =>
-            readJson<PortableExtension>(fileName),
-          ),
+      );
+      verifyManifestResolution(manifest);
+      const extensions = await Promise.all(
+        (manifest.extensions ?? []).map((fileName) =>
+          readJson<PortableExtension>(fileName),
         ),
-      ]);
+      );
       return {
         campaigns,
         extensions,

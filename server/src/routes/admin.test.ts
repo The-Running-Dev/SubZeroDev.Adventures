@@ -17,6 +17,7 @@ import {
 import { Pool } from "pg";
 import type { FastifyInstance } from "fastify";
 import {
+  digestManifestResolution,
   digestPortableCampaign,
   type PortableCampaign,
 } from "@the-running-dev/game-engine";
@@ -99,14 +100,16 @@ function startCampaignServer(
   for (const id of campaignIds) {
     files[`/${id}.json`] = minimalPortableCampaign(id);
   }
+  const campaigns = campaignIds.map((id) => ({
+    file: `${id}.json`,
+    id,
+    version: "1.0.0",
+    digest: digestPortableCampaign(files[`/${id}.json`]),
+  }));
   files["/manifest.json"] = {
     formatVersion: 2,
-    campaigns: campaignIds.map((id) => ({
-      file: `${id}.json`,
-      id,
-      version: "1.0.0",
-      digest: digestPortableCampaign(files[`/${id}.json`]),
-    })),
+    campaigns,
+    resolution: digestManifestResolution(campaigns),
   };
   return new Promise((resolve) => {
     const server = createServer((request, response) => {

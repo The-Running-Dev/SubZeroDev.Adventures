@@ -59,7 +59,7 @@ docker-compose.yml      the deployment stack — see "The Three Compose Files" b
 
 ## Campaign Content
 
-`public/campaigns/*.json` (9 campaigns + `manifest.json`) is **test-fixture content, not a
+`public/campaigns/*.json` (13 campaigns + `manifest.json`) is **test-fixture content, not a
 runtime source.** The deployed server's only campaign source is
 [`The-Running-Dev/SubZeroDev.Adventures.Content`](https://github.com/The-Running-Dev/SubZeroDev.Adventures.Content)
 (hardcoded in `server/src/deployment.ts`, served over GitHub Pages), and the deployed site always
@@ -98,11 +98,10 @@ against its manifest entry's digest before writing it, and preserving the hand-a
 `getting-started.json` (see `scripts/sync-campaigns.mjs`'s header, and the decision log
 below for why it no longer runs the engine's exporter). Nothing enforces that the result
 stays in lockstep with the feed — it is a fixture snapshot, not shipped content, so it is
-free to drift until a test actually needs the refresh, **and as of 2026-09-19 it does**: the
-feed publishes 12 campaigns to this snapshot's 10, and five of the shared ones have moved on.
-Closing that gap is a content review plus a full visual-baseline regeneration, so it is its
-own change. Diff the result after running it, and regenerate the visual baselines (below) if
-rendered output changed.
+free to drift until a test actually needs the refresh. It was last taken on 2026-12-04, when
+it matched the feed. Taking a refresh is a content review plus a visual-baseline regeneration,
+so it is its own change. Diff the result after running it, update the tests that assert
+fixture text, and regenerate the visual baselines (below) if rendered output changed.
 
 ## The Three Compose Files
 
@@ -914,8 +913,8 @@ npm run check            # format:check, lint, typecheck, test, test:browser, te
 npm run sync:campaigns && git diff --exit-code -- public/campaigns   # campaign drift
 ```
 
-The drift check is informational, not a gate — nothing in CI runs it, and it currently
-reports drift on purpose (see "Campaign Content"). Restore with
+The drift check is informational, not a gate — nothing in CI runs it, and the snapshot is
+free to drift (see "Campaign Content"). Restore with
 `git checkout -- public/campaigns` unless you are deliberately taking the refresh, which
 means reviewing the new content and regenerating every visual baseline.
 

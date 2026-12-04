@@ -26,6 +26,8 @@ import bulgariaReturnJson from "../../public/campaigns/bulgaria-return.json";
 import bulgariaDrivingJson from "../../public/campaigns/bulgaria-driving.json";
 import bulgariaInheritanceJson from "../../public/campaigns/bulgaria-inheritance.json";
 import bulgariaEnterpriseJson from "../../public/campaigns/bulgaria-enterprise.json";
+import bulgarianAdventuresJson from "../../public/campaigns/bulgarian-adventures.json";
+import bulgarianAdventuresMaximumAbsurdityJson from "../../public/campaigns/bulgarian-adventures-maximum-absurdity.json";
 import sakiQuestJson from "../../public/campaigns/saki-quest-for-redemption.json";
 import gettingStartedJson from "../../public/campaigns/getting-started.json";
 import gettingStartedSideQuestJson from "../../public/campaigns/getting-started-side-quest.json";
@@ -48,6 +50,9 @@ const exportedCampaigns: Readonly<Record<string, unknown>> = {
   "bulgaria-driving.json": bulgariaDrivingJson,
   "bulgaria-inheritance.json": bulgariaInheritanceJson,
   "bulgaria-enterprise.json": bulgariaEnterpriseJson,
+  "bulgarian-adventures.json": bulgarianAdventuresJson,
+  "bulgarian-adventures-maximum-absurdity.json":
+    bulgarianAdventuresMaximumAbsurdityJson,
   "saki-quest-for-redemption.json": sakiQuestJson,
   "getting-started.json": gettingStartedJson,
   "getting-started-side-quest.json": gettingStartedSideQuestJson,
@@ -140,7 +145,7 @@ function observeSerializations(engine: Engine): {
 // The removed campaign *builders* (`buildBulgariaBureaucracyCampaign` et al.) moved to
 // `SubZeroDev.Adventures.Content`'s own authoring pipeline (engine `90-decisions.md`,
 // "Published narrative content moves to Adventures.Content through an authoring seam") --
-// this fixture hydrates the same six campaigns from the portable JSON already imported
+// this fixture hydrates the same eight campaigns from the portable JSON already imported
 // above (the exact files `createBrowserDemo` fetches at runtime) via `fromPortable`,
 // matching `shared/campaign-registry.ts`'s own hydration path.
 const STORY_PORTABLES = [
@@ -149,6 +154,8 @@ const STORY_PORTABLES = [
   bulgariaEnterpriseJson,
   bulgariaInheritanceJson,
   bulgariaReturnJson,
+  bulgarianAdventuresJson,
+  bulgarianAdventuresMaximumAbsurdityJson,
   luciferChroniclesJson,
 ] as unknown as PortableCampaign[];
 
@@ -186,6 +193,8 @@ const STORY_CAMPAIGN_IDS = [
   "bulgaria-enterprise",
   "bulgaria-inheritance",
   "bulgaria-return",
+  "bulgarian-adventures",
+  "bulgarian-adventures-maximum-absurdity",
   "lucifer-chronicles",
 ] as const;
 
@@ -300,7 +309,7 @@ describe("BrowserClient — the API coverage checklist (09-clients.md §4, W61.8
       seed: SEED,
     });
     const preview = await client.previewAction(started.sessionId, "wait");
-    expect(preview.scene?.body.text).toContain("quietly circles");
+    expect(preview.scene?.body.text).toContain("circles, in red");
     expect(await client.getScene(started.sessionId)).toEqual(started.scene);
   });
 

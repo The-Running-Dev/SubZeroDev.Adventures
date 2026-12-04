@@ -1,6 +1,7 @@
 import {
   createEngine,
   createInMemorySessionStore,
+  digestManifestResolution,
   digestPortableCampaign,
   type CampaignSummary,
   type PortableCampaign,
@@ -154,6 +155,15 @@ async function loadPortableContent(): Promise<{
       return portable;
     }),
   );
+  // Only after every campaign matched its entry digest does the resolution identify anything.
+  const resolution = digestManifestResolution(
+    manifest.campaigns,
+    manifest.attachments,
+  );
+  if (manifest.resolution !== resolution)
+    throw new Error(
+      `manifest resolution does not match its verified campaign digests (expected ${manifest.resolution}, got ${resolution})`,
+    );
   return { portables, attachments: manifest.attachments ?? [] };
 }
 

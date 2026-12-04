@@ -5,7 +5,11 @@
  */
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { digestPortableCampaign } from "@the-running-dev/game-engine";
+import {
+  digestManifestResolution,
+  digestPortableCampaign,
+  type PortableCampaignAttachment,
+} from "@the-running-dev/game-engine";
 import { buildCatalog } from "../../../shared/campaign-registry.js";
 import {
   createDiskCampaignSource,
@@ -16,6 +20,27 @@ import {
  *  verifies every fetched campaign against its manifest entry (the engine's graduated
  *  portable format), so a fixture with a stale or omitted digest fails for a reason
  *  unrelated to what each test below is actually exercising. */
+/** The manifest's own `resolution`, computed by the engine's recipe over the entries and
+ *  attachments -- both loaders refuse a manifest whose resolution is missing or wrong. */
+function withResolution<
+  T extends {
+    readonly campaigns: readonly {
+      readonly id: string;
+      readonly version: string;
+      readonly digest: string;
+    }[];
+    readonly attachments?: readonly unknown[];
+  },
+>(manifest: T): T & { resolution: string } {
+  return {
+    ...manifest,
+    resolution: digestManifestResolution(
+      manifest.campaigns.map((entry) => ({ file: "", ...entry })),
+      manifest.attachments as readonly PortableCampaignAttachment[] | undefined,
+    ),
+  };
+}
+
 function manifestEntry(
   file: string,
   id: string,
@@ -66,13 +91,13 @@ describe("createHttpCampaignSource", () => {
   it("loads every campaign the manifest lists", async () => {
     const campaignA = { campaign: { id: "a" } };
     const campaignB = { campaign: { id: "b" } };
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [
         manifestEntry("a.json", "a", campaignA),
         manifestEntry("b.json", "b", campaignB),
       ],
-    };
+    });
     const campaigns: Record<string, unknown> = {
       "/manifest.json": manifest,
       "/a.json": campaignA,
@@ -106,11 +131,11 @@ describe("createHttpCampaignSource", () => {
         choice: { id: "detour", labelKey: "b.detour" },
       },
     };
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [],
       attachments: [attachment],
-    };
+    });
     const started = await startServer((path) =>
       path === "/manifest.json"
         ? { status: 200, body: manifest }
@@ -123,7 +148,7 @@ describe("createHttpCampaignSource", () => {
   });
 
   it("loads no extensions when the manifest declares none", async () => {
-    const manifest = { formatVersion: 2, campaigns: [] };
+    const manifest = withResolution({ formatVersion: 2, campaigns: [] });
     const started = await startServer((path) =>
       path === "/manifest.json"
         ? { status: 200, body: manifest }
@@ -136,11 +161,11 @@ describe("createHttpCampaignSource", () => {
   });
 
   it("loads every extension the manifest lists", async () => {
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [],
       extensions: ["ext-a.json"],
-    };
+    });
     const extension = {
       formatVersion: 1,
       id: "ext-a",
@@ -165,7 +190,7 @@ describe("createHttpCampaignSource", () => {
 
   it("throws rather than returning a partial catalog when one file 404s", async () => {
     const campaignA = { campaign: { id: "a" } };
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [
         manifestEntry("a.json", "a", campaignA),
@@ -173,7 +198,7 @@ describe("createHttpCampaignSource", () => {
           campaign: { id: "missing" },
         }),
       ],
-    };
+    });
     const started = await startServer((path) => {
       if (path === "/manifest.json") return { status: 200, body: manifest };
       if (path === "/a.json") return { status: 200, body: campaignA };
@@ -187,10 +212,10 @@ describe("createHttpCampaignSource", () => {
 
   it("retries a transient failure and still succeeds", async () => {
     const campaignA = { campaign: { id: "a" } };
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [manifestEntry("a.json", "a", campaignA)],
-    };
+    });
     let attempts = 0;
     const started = await startServer((path) => {
       if (path === "/manifest.json") return { status: 200, body: manifest };
@@ -211,11 +236,52 @@ describe("createHttpCampaignSource", () => {
     expect(attempts).toBe(2);
   });
 
-  it("gives up and throws once retries are exhausted", async () => {
+  it("refuses a manifest that publishes no resolution", async () => {
+    const campaignA = { campaign: { id: "a" } };
     const manifest = {
       formatVersion: 2,
-      campaigns: [manifestEntry("a.json", "a", { campaign: { id: "a" } })],
+      campaigns: [manifestEntry("a.json", "a", campaignA)],
     };
+    const started = await startServer((path) => ({
+      status: 200,
+      body: path === "/manifest.json" ? manifest : campaignA,
+    }));
+    server = started.server;
+
+    await expect(
+      createHttpCampaignSource(started.url, { retries: 0 }).load(),
+    ).rejects.toThrow(/manifest resolution does not match/);
+  });
+
+  it("refuses a resolution that does not identify the verified campaigns", async () => {
+    const campaignA = { campaign: { id: "a" } };
+    // A resolution computed for a different version of the same campaign: every digest still
+    // matches its file, but the identity the manifest claims is not the set it serves.
+    const manifest = {
+      ...withResolution({
+        formatVersion: 2,
+        campaigns: [
+          { ...manifestEntry("a.json", "a", campaignA), version: "2.0.0" },
+        ],
+      }),
+      campaigns: [manifestEntry("a.json", "a", campaignA)],
+    };
+    const started = await startServer((path) => ({
+      status: 200,
+      body: path === "/manifest.json" ? manifest : campaignA,
+    }));
+    server = started.server;
+
+    await expect(
+      createHttpCampaignSource(started.url, { retries: 0 }).load(),
+    ).rejects.toThrow(/manifest resolution does not match/);
+  });
+
+  it("gives up and throws once retries are exhausted", async () => {
+    const manifest = withResolution({
+      formatVersion: 2,
+      campaigns: [manifestEntry("a.json", "a", { campaign: { id: "a" } })],
+    });
     const started = await startServer((path) =>
       path === "/manifest.json"
         ? { status: 200, body: manifest }
@@ -229,10 +295,10 @@ describe("createHttpCampaignSource", () => {
 
   it("times out a request that never responds", async () => {
     const campaignA = { campaign: { id: "a" } };
-    const manifest = {
+    const manifest = withResolution({
       formatVersion: 2,
       campaigns: [manifestEntry("a.json", "a", campaignA)],
-    };
+    });
     const started = await startServer((path) =>
       path === "/manifest.json"
         ? { status: 200, body: manifest }

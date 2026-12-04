@@ -84,24 +84,6 @@ if (manifest.formatVersion !== 2) {
   );
 }
 
-// Verified rather than trusted, exactly as `server/src/campaigns/source.ts` and
-// `src/play/composition.ts` verify a fetched campaign before using it: a fixture set that
-// silently disagrees with its own manifest is one every consumer of it then fails on, far
-// from here. This first check covers the manifest's own self-consistency -- a mismatch means
-// the feed published one, not that this script computed one wrong.
-const publishedResolution = digestManifestResolution(
-  manifest.campaigns,
-  manifest.attachments,
-);
-if (
-  manifest.resolution !== undefined &&
-  manifest.resolution !== publishedResolution
-) {
-  throw new Error(
-    `Published manifest.resolution ${manifest.resolution} does not match its own campaign and attachment lists (${publishedResolution}).`,
-  );
-}
-
 console.log(`Fetching ${manifest.campaigns.length} published campaign(s)...`);
 const fetched = new Map([["manifest.json", manifestText]]);
 for (const entry of manifest.campaigns) {
@@ -113,6 +95,23 @@ for (const entry of manifest.campaigns) {
     );
   }
   fetched.set(entry.file, text);
+}
+
+// Verified rather than trusted, exactly as `server/src/campaigns/source.ts` and
+// `src/play/composition.ts` verify a manifest before using it: a fixture set that silently
+// disagrees with its own manifest is one every consumer of it then fails on, far from here.
+// The resolution identifies the ordered, verified `{id, version, digest}` entries and the
+// attachments, so it is checked only after every fetched campaign has matched its entry
+// digest -- and, as in those loaders, a manifest without one is refused. A mismatch means the
+// feed published one, not that this script computed one wrong.
+const publishedResolution = digestManifestResolution(
+  manifest.campaigns,
+  manifest.attachments,
+);
+if (manifest.resolution !== publishedResolution) {
+  throw new Error(
+    `Published manifest.resolution ${manifest.resolution} does not match its verified campaign and attachment lists (${publishedResolution}).`,
+  );
 }
 
 console.log(`Writing ${targetCampaigns}...`);
@@ -156,15 +155,9 @@ if (restoredCampaign) {
   const overrides = {
     campaigns,
     // Recomputed rather than carried over. `resolution` is a digest over the ordered
-    // `{id, version}` list and the attachments (`PortableManifest`'s own doc comment), so
-    // splicing a campaign in invalidates the published value -- and a replacement that
-    // happens to land on the same id and version leaves it unchanged only by coincidence,
-    // not by contract.
-    ...(manifest.resolution !== undefined
-      ? {
-          resolution: digestManifestResolution(campaigns, manifest.attachments),
-        }
-      : {}),
+    // `{id, version, digest}` entries and the attachments, so splicing a campaign in
+    // invalidates the published value -- a replaced campaign cannot keep a stale identity.
+    resolution: digestManifestResolution(campaigns, manifest.attachments),
   };
   // Rebuilt in the published manifest's own key order rather than mutated in place.
   // Iterating the parsed keys rather than naming the ones this script knows about carries

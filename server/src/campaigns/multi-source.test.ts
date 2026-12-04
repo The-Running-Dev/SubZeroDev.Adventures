@@ -7,6 +7,7 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  digestManifestResolution,
   digestPortableCampaign,
   type PortableCampaign,
 } from "@the-running-dev/game-engine";
@@ -140,16 +141,18 @@ describe("loadAllSources", () => {
 
   it("fetches a url entry over HTTP like createHttpCampaignSource does directly", async () => {
     const campaignA = { campaign: { id: "a" } };
+    const campaigns = [
+      {
+        file: "a.json",
+        id: "a",
+        version: "1.0.0",
+        digest: digestPortableCampaign(campaignA),
+      },
+    ];
     const manifest = {
       formatVersion: 2,
-      campaigns: [
-        {
-          file: "a.json",
-          id: "a",
-          version: "1.0.0",
-          digest: digestPortableCampaign(campaignA),
-        },
-      ],
+      campaigns,
+      resolution: digestManifestResolution(campaigns),
     };
     const files: Record<string, unknown> = {
       "/manifest.json": manifest,

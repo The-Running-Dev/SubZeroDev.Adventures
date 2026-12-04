@@ -65,6 +65,40 @@ publication id, `state_seq` and digests. Sessions resume at their backed-up revi
 version they recorded, and save, load and branch work. The next publication commits on top of
 the restored head; identity sequences are restored with the data, so it cannot collide.
 
+## An older release's save after a restore
+
+`recovery.test.ts` proves that a save an older engine wrote still plays after a restore (issue
+#134). The test, in order:
+
+| Step                | What happens                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Writer              | Engine `0.10.0`. The save is the engine's committed fixture `engine/src/engine/fixtures/saves/story-graph-active.json` (W104), two actions into the campaign   |
+| Reader              | The pinned engine, `0.15.0` (`engine/` at `b7517d8`)                                                                                                           |
+| Older epoch         | `bulgaria-bureaucracy@2.0.0`, from `public/campaigns/bulgaria-bureaucracy.json`. It is published, and the save is stored on it, which pins it in `save_epochs` |
+| Newer epoch         | `bulgaria-bureaucracy@2.1.0`, a copy with one string changed, so it has a different digest. It is published, and becomes current                               |
+| Backup              | Every table, in one go                                                                                                                                         |
+| After the backup    | The save is loaded and played on. That session is lost in the restore                                                                                          |
+| Restore and startup | Every table restored, then a fresh host (`forgetContentRuntime` and `createServerDemoFromCurrent`): no warm cache and no campaign source read                  |
+
+The fresh host must boot onto the backed-up publication id and `state_seq`, with `2.1.0`
+current. Both epochs must come back with the digests they were backed up with, and each must
+still match `epochDigest`. The save must then load on `2.0.0`, unmigrated and still
+`replayCompatible`, with the same game id, seed, node, turn, variables, achievements and action
+log it was written with. It must continue through one accepted action, still on `2.0.0`.
+Historical replay is supported for it: replaying the whole lineage from `2.0.0` must reproduce
+the stored state byte for byte (`verifyReplay`, `{ ok: true }`).
+
+To reproduce it, start the dev database and run the file:
+
+```bash
+ADVENTURES_DB_PORT=55432 docker compose -p recovery -f server/docker-compose.yml up -d db
+DATABASE_URL=postgres://adventures:adventures@127.0.0.1:55432/adventures npm run migrate --prefix server -- up
+DATABASE_URL=postgres://adventures:adventures@127.0.0.1:55432/adventures npm test --prefix server -- src/content/recovery.test.ts
+```
+
+Bumping the engine pin re-runs this test against the new reader. A reader that can no longer
+load or replay the `0.10.0` save fails here before it ships.
+
 ## What a boot refuses
 
 Hydration checks every epoch the database holds, not only the current ones, and reacts in one

@@ -119,6 +119,35 @@ to sign in anywhere:
   minutes. The tradeoff mirrors the identity-upgrade merge case, without needing a
   provider.
 
+## Profile writes from more than one instance
+
+The engine writes a player profile by loading the whole profile, adding to it, and saving
+it back. Its per-profile lock is process-local, so two Adventures instances over one
+database can each load the same profile and each save a copy that lacks the other's
+unlock. `server/src/profile-concurrency.test.ts` forces that schedule
+([issue #133](https://github.com/The-Running-Dev/SubZeroDev.Adventures/issues/133),
+GameEngine plan 55 D06).
+
+**Supported record types.** `createPostgresProfileStore` (`server/src/profile-store.ts`)
+persists achievements only. The profile's `terminals` and `kindData` are dropped on save
+and load back empty. Endings are not a profile record at all: discovered endings and
+personnel records derive from `sessions.ending_id`, one row per attempt, written by the
+session that reached them.
+
+**Why both writes survive.** `save` never replaces the stored profile. It inserts one row
+per achievement with `on conflict do nothing`, so a stale copy can add rows but never
+remove one. Two instances unlocking different achievements both keep theirs, whether
+their writes commit together or one after the other. Two instances unlocking the same
+achievement, or a retry of a save whose reply was lost, leave one row. There is no
+conflict to detect and nothing to retry. The session's own optimistic lock
+(`concurrent_modification` on `revision`) is separate and does not cover the profile.
+
+**When a profile write fails.** The session transition commits first. A failed profile
+write then rolls back alone and comes back as a `profile_write_failed` warning on the
+action's result, with the profile ID as its `path`. The action still succeeds, and the
+committed transition stays. The server neither logs nor counts the warning, so only the
+client sees it, and nothing retries the write.
+
 ## The public ranking
 
 `GET /api/ranking` (`server/src/ranking.ts`, `server/src/platform-baselines.ts`'s

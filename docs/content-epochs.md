@@ -73,7 +73,7 @@ the restored head; identity sequences are restored with the data, so it cannot c
 | Step                | What happens                                                                                                                                                   |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Writer              | Engine `0.10.0`. The save is the engine's committed fixture `engine/src/engine/fixtures/saves/story-graph-active.json` (W104), two actions into the campaign   |
-| Reader              | The pinned engine, `0.15.0` (`engine/` at `b7517d8`)                                                                                                           |
+| Reader              | The pinned engine, `0.16.0` (`engine/` at `9a67c39`)                                                                                                           |
 | Older epoch         | `bulgaria-bureaucracy@2.0.0`, from `public/campaigns/bulgaria-bureaucracy.json`. It is published, and the save is stored on it, which pins it in `save_epochs` |
 | Newer epoch         | `bulgaria-bureaucracy@2.1.0`, a copy with one string changed, so it has a different digest. It is published, and becomes current                               |
 | Backup              | Every table, in one go                                                                                                                                         |

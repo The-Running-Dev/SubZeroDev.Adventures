@@ -146,6 +146,11 @@ dependency, never touches Postgres), `/readyz` (Postgres answers within 2 second
 original `/healthz` (readiness plus the content status). `/readyz` is the one Platform's
 edge probes.
 
+Because `serve` migrates before it binds, and a rollback starts the previous image on the
+migrated schema, every migration must leave the previous release working: expand now, contract
+in a later release. `server/src/migrations-compat.test.ts` fails a migration that drops,
+renames, retypes or tightens without a `-- contract:` line. See `docs/migrations.md`.
+
 ### What the Dockerfile's layout is actually protecting
 
 `server/Dockerfile` reproduces the repository's directory structure inside the image rather
@@ -337,6 +342,40 @@ there is a way back.
   committing into rather than importing a convention from elsewhere.
 
 ### Why it is installed this way
+
+#### 2026-12-04 — Migrations are expand/contract, checked lexically in the server tests
+
+Context: issue #26's last open box asks for a migration rule, so two API versions can run
+against one schema. That situation already exists without blue-green. `MIGRATE_ON_START`
+migrates before the new process binds. Migrations have no down step, so a rollback starts the
+previous image on the newer schema. Six existing migrations (005, 007, 013, 015, 016, 020)
+would have broken the release before them if it had run against them.
+
+Chosen: a release's migrations may only expand. A contracting change ships in a later release,
+once no release that uses the old shape can run, including the rollback target.
+`server/src/migrations-compat.test.ts` runs in `npm test --prefix server`, so CI's server job
+gates it. It strips comments and dollar-quoted bodies and flags drops, renames, retypes,
+`set not null`, a `not null` column without a default, and a new constraint, unique index or
+trigger on a table the file did not create. A file passes with a `-- contract: <reason>` line.
+The six existing migrations are grandfathered in a closed list that refuses anything newer
+than 021. `docs/migrations.md` owns the rule.
+
+Rejected:
+
+- Parsing SQL properly, with a parser dependency. It costs a dependency, and every migration
+  here is plain DDL that the lexical check reads correctly.
+- Running each migration against the previous release's test suite. It needs two checkouts
+  and two builds per CI run, for a rule a reviewer can read off the diff.
+- Rewriting the six old migrations. They have already run everywhere, and node-pg-migrate
+  does not re-run a changed file.
+
+Known gap: data rewrites (`update`, `delete`) and changed defaults are not judged. A reviewer
+reads them.
+
+Not done here: blue-green itself. That is the Infra repository's Cloudflare Tunnel and deploy
+work, and #26 stays deferred by the owner.
+
+Reversibility: cheap. It is one test file and one document.
 
 #### 2026-11-29 — Player and admin extensions keep the `+ext` path
 

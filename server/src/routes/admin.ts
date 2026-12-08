@@ -168,6 +168,10 @@ export function registerAdminRoutes(
       })),
       extensions: demo.appliedExtensions,
       sources: await listSourceStatuses(pool, campaignSource),
+      pinned: await pinnedSessions(
+        pool,
+        new Map(demo.all.map((c) => [c.campaignId, c.version])),
+      ),
     };
   });
 
@@ -376,4 +380,45 @@ export function registerAdminRoutes(
       return { ok: true, playerId: target, role: body.role };
     },
   );
+}
+
+/** Active sessions on one epoch the current publication has moved past (issue #151). */
+export interface PinnedSessionCount {
+  readonly campaignId: string;
+  readonly version: string;
+  readonly sessions: number;
+}
+
+/**
+ * Counts active sessions whose `campaign_version` (migration 019) is not the current
+ * publication's, per `(campaign_id, campaign_version)`. A session lands here when the engine
+ * refused to adopt a newer epoch for it (`core.content.pinned`), or when it has not reached
+ * an adoption point since the publish; both mean it is still playing old content. A campaign
+ * missing from the catalog counts too: none of its sessions is on a current version. Derived
+ * on every read from the sessions table, so there is no pin history to keep in step.
+ */
+export async function pinnedSessions(
+  pool: Pool,
+  currentVersions: ReadonlyMap<string, string>,
+): Promise<PinnedSessionCount[]> {
+  const { rows } = await pool.query<{
+    campaign_id: string;
+    campaign_version: string;
+    sessions: string;
+  }>(
+    `select campaign_id, campaign_version, count(*) as sessions
+       from sessions
+      where status = 'active' and campaign_version is not null
+      group by campaign_id, campaign_version
+      order by campaign_id, campaign_version`,
+  );
+  return rows
+    .filter(
+      (row) => currentVersions.get(row.campaign_id) !== row.campaign_version,
+    )
+    .map((row) => ({
+      campaignId: row.campaign_id,
+      version: row.campaign_version,
+      sessions: Number(row.sessions),
+    }));
 }

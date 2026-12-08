@@ -218,3 +218,59 @@ describe("AdminPanel authorization", () => {
     expect(textarea).toBeEnabled();
   });
 });
+
+describe("AdminPanel catalog", () => {
+  it("shows each old version a campaign's active sessions are pinned to (issue #151)", async () => {
+    const catalogDemo = {
+      apiUrl,
+      catalog: [
+        {
+          campaignId: "p",
+          title: "Pinned",
+          kindId: "story-graph",
+          version: "2.0.0",
+          endingCount: 1,
+        },
+        {
+          campaignId: "q",
+          title: "Current",
+          kindId: "story-graph",
+          version: "1.0.0",
+          endingCount: 1,
+        },
+      ],
+    } as unknown as BrowserDemo;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          response({
+            ...status(true),
+            pinned: [
+              { campaignId: "p", version: "1.0.0", sessions: 2 },
+              { campaignId: "p", version: "1.5.0", sessions: 1 },
+            ],
+          }),
+        ),
+      ),
+    );
+
+    render(
+      <AdminPanel
+        demo={catalogDemo}
+        syncing={false}
+        syncError={undefined}
+        lastSyncedAt="—"
+        onSync={vi.fn()}
+      />,
+    );
+
+    const pinnedRow = (await screen.findByText("Pinned")).closest("tr")!;
+    await waitFor(() => expect(pinnedRow).toHaveTextContent("1.0.0 × 2"));
+    expect(pinnedRow).toHaveTextContent("1.5.0 × 1");
+    const currentRow = screen.getByText("Current").closest("tr")!;
+    expect(within(currentRow).getAllByRole("cell").at(-1)).toHaveTextContent(
+      /^0$/,
+    );
+  });
+});

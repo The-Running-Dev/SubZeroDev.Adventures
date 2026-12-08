@@ -24,6 +24,19 @@ authored one:
 Both are ordinary epochs. A restart, a withdrawal or a rollback treats them exactly like an
 unstamped one.
 
+## Sessions left on an older version
+
+A running session moves to a new version only when it is resumed and the engine can adopt it:
+the campaign's `migration.nodeMap` maps the session's nodes first, then the story graph's
+`adoptContent` refuses if a visited node, an achievement or the current choice is gone. A
+refused session stays pinned to the version it was on and keeps playing there.
+
+The admin status response lists those sessions as `pinned`: one `{campaignId, version,
+sessions}` entry per active session count on a version that is not the campaign's current one
+(issue #151, `server/src/routes/admin.ts`'s `pinnedSessions`). The admin catalog shows it as
+the **Pinned sessions** column. A version that still has entries after players have resumed is
+one the new version's migration did not cover; ended sessions are not counted.
+
 ## What a backup must cover
 
 | Store       | What it holds                                                                     | Backed up                                    |

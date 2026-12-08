@@ -12,6 +12,7 @@ import { createServerDemo, type ServerDemo } from "./composition.js";
 import { evaluateBadges } from "./badges.js";
 import { CROWN_BADGE_ID } from "./ranking.js";
 import { resetContentEpochs } from "./content/reset.js";
+import { endingIdsOf } from "../../shared/campaign-registry.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describeIfDb = databaseUrl ? describe : describe.skip;
@@ -346,16 +347,22 @@ describeIfDb("badge evaluation", () => {
     const campaign = demo.all.find((c) => c.endingCount > 0);
     expect(campaign).toBeDefined();
 
-    // The predicate only counts distinct `ending_id`s against `endingCount` -- it never
-    // reads the engine or checks the ids are ones the campaign actually declares -- so
-    // synthetic labels are enough to prove the arithmetic without driving real gameplay.
+    // The predicate counts the distinct `ending_id`s the current version still declares
+    // (issue #150), so the seeded ids are the campaign's own; seeding rows directly is still
+    // enough to prove the arithmetic without driving real gameplay.
+    const endingIds = [
+      ...endingIdsOf(
+        demo.registry.campaigns.get(campaign!.campaignId)?.content,
+      ),
+    ];
+    expect(endingIds).toHaveLength(campaign!.endingCount);
     const player = await createPlayer();
-    for (let i = 0; i < campaign!.endingCount; i++) {
+    for (const endingId of endingIds) {
       await seedSession(player, {
         createdAt: new Date(),
         campaignId: campaign!.campaignId,
         status: "ended",
-        endingId: `synthetic-ending-${i}`,
+        endingId,
       });
     }
     expect(await badgeIdsFor(player)).toContain("completionist");

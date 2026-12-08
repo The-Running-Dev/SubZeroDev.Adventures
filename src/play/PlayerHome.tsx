@@ -49,10 +49,7 @@ export function PlayerHome({
   const entries = [...progress.values()];
   const storiesFinished = entries.filter((e) => e.status === "ended").length;
   const movesLogged = entries.reduce((sum, e) => sum + e.stepCount, 0);
-  const endingsFound = entries.reduce(
-    (sum, e) => sum + e.endings.discovered.length,
-    0,
-  );
+  const endingsFound = entries.reduce((sum, e) => sum + e.endings.found, 0);
   const achievementsUnlocked = entries.reduce(
     (sum, e) => sum + e.achievements.length,
     0,

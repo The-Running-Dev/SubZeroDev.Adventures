@@ -7,13 +7,18 @@
  *
  * Spoiler-safe by construction: `endings.discovered` is built only from `ending_id`s this
  * player's own sessions actually produced, never from the campaign's full ending set —
- * `endings.total` is the only thing that comes from the campaign content
- * (`endingCountOf`, shared/campaign-registry.ts).
+ * `endings.total` and `endings.found` are the only things that come from the campaign
+ * content (`endingIdsOf`, shared/campaign-registry.ts), and both are counts.
+ *
+ * `found` counts only the discovered endings the current version still has, so a player
+ * who reached an ending a later version removed never reads "5 of 4" (issue #150).
+ * `discovered` keeps every id the player reached, removed ones included.
  */
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { resolvePrincipal } from "../principal.js";
 import type { ContentCell } from "../content-cell.js";
+import { endingIdsOf } from "../../../shared/campaign-registry.js";
 
 export function registerProgressRoutes(
   app: FastifyInstance,
@@ -64,7 +69,10 @@ export function registerProgressRoutes(
 
     const progress = sessionRows.map((row) => {
       const campaignId = row.campaign_id as string;
-      const total = demo.findCampaign(campaignId)?.endingCount ?? 0;
+      const current = endingIdsOf(
+        demo.registry.campaigns.get(campaignId)?.content,
+      );
+      const discovered = (row.ending_ids as string[] | null) ?? [];
       return {
         campaignId,
         status: row.status as string,
@@ -76,8 +84,9 @@ export function registerProgressRoutes(
         firstPlayedAt: row.first_played_at as string,
         lastPlayedAt: row.last_played_at as string,
         endings: {
-          discovered: (row.ending_ids as string[] | null) ?? [],
-          total,
+          discovered,
+          found: discovered.filter((id) => current.has(id)).length,
+          total: current.size,
         },
         achievements: achievementsByCampaign.get(campaignId) ?? [],
       };

@@ -73,7 +73,7 @@ export default function Library() {
           {" "}
           ·{" "}
           {t("endings", {
-            found: number(entry.endings.discovered.length),
+            found: number(entry.endings.found),
             total: number(entry.endings.total),
           })}
         </>

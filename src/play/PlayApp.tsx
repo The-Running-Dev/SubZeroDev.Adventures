@@ -99,7 +99,7 @@ function progressLabel(
 ): string {
   if (campaign.endingCount > 0) {
     return t("library:endings", {
-      found: entry.endings.discovered.length,
+      found: entry.endings.found,
       total: campaign.endingCount,
     });
   }

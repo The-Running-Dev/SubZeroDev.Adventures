@@ -66,9 +66,14 @@ a player's identity ever supplied sticks.
   for that campaign — these describe the whole history, not the current attempt. An ending
   found on an abandoned session three retries ago still counts as discovered.
 
-`endings.total` is the only field in the response sourced from campaign content, via
-`endingCountOf` (`shared/campaign-registry.ts`). Everything else in the response is built
-from what this player's own sessions actually did.
+`endings.total` and `endings.found` are the only fields in the response that read campaign
+content, both through `endingIdsOf` (`shared/campaign-registry.ts`) on the _current_
+publication. `total` is how many endings that version has; `found` is how many of
+`discovered` are still among them. A later version can remove an ending a player already
+reached, so `discovered.length` can exceed `total`; progress displays read `found`, which
+never does (issue #150). The completionist badge applies the same filter. A badge already
+awarded is never revoked. Everything else in the response is built from what this player's
+own sessions actually did.
 
 ### Non-goals
 

@@ -37,7 +37,10 @@ export interface CampaignProgress {
   readonly firstPlayedAt: string;
   readonly lastPlayedAt: string;
   readonly endings: {
+    /** Every ending id this player reached, on any version -- removed ones included. */
     readonly discovered: readonly string[];
+    /** How many of `discovered` the current version still has: always `<= total`. */
+    readonly found: number;
     readonly total: number;
   };
   readonly achievements: readonly string[];

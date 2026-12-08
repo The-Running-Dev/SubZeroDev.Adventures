@@ -62,7 +62,9 @@ beforeEach(() => {
               status: "ended",
               stepCount: 23,
               achievements: ["a"],
-              endings: { discovered: ["end"], total: 2 },
+              // Reached `a` and `c` on v1; the current version dropped `c`, so the
+              // server counts one of its two endings as found (issue #150).
+              endings: { discovered: ["a", "c"], found: 1, total: 2 },
               sessionCount: 1,
               firstPlayedAt: "2026-09-01",
               lastPlayedAt: "2026-09-02",
@@ -223,6 +225,13 @@ describe("library home", () => {
       .getByRole("heading", { name: "Across the network" })
       .closest("section")!;
     expect(within(network).getByText("27")).toBeVisible();
+  });
+  it("counts found endings against the current version, never past its total (issue #150)", async () => {
+    member = true;
+    render(<App apiUrl="https://api.test" />);
+    const first = await screen.findByRole("button", { name: disk("First") });
+    await within(first).findByText(/endings discovered/);
+    expect(first).toHaveTextContent("1 / 2 endings discovered");
   });
   it("localizes controls without translating authored stories or resetting search", async () => {
     const user = userEvent.setup();

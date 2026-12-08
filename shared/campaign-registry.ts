@@ -129,20 +129,30 @@ export function statBoundsOf(content: unknown): Record<string, StatBounds> {
  * than throwing.
  */
 export function endingCountOf(content: unknown): number {
+  return endingIdsOf(content).size;
+}
+
+/**
+ * The distinct terminal `endingId`s in one version's content -- what "found of total" counts
+ * a player's reached endings against, so an ending a later version removed never pushes
+ * found past total (issue #150). Server-side only: the ids themselves are spoilers, which is
+ * why `CatalogEntry` carries only their count.
+ */
+export function endingIdsOf(content: unknown): ReadonlySet<string> {
   const nodes = (
     content as {
       nodes?: Record<string, { kind?: unknown; endingId?: unknown }>;
     }
   )?.nodes;
-  if (typeof nodes !== "object" || nodes === null) return 0;
-
   const endingIds = new Set<string>();
+  if (typeof nodes !== "object" || nodes === null) return endingIds;
+
   for (const node of Object.values(nodes)) {
     if (node?.kind === "ending" && typeof node.endingId === "string") {
       endingIds.add(node.endingId);
     }
   }
-  return endingIds.size;
+  return endingIds;
 }
 
 /** One campaign's dossier entry, from the hydrated campaign, a string table holding its title,

@@ -24,6 +24,7 @@ import {
   totalPlayerCount,
 } from "./platform-baselines.js";
 import { CROWN_BADGE_ID, currentLeaderPlayerId } from "./ranking.js";
+import { endingIdsOf } from "../../shared/campaign-registry.js";
 
 export interface BadgeRow {
   readonly badgeId: string;
@@ -60,7 +61,10 @@ interface BadgeData {
   /** Hidden-filtered catalog size -- `demo.catalog.length`, matching the denominator
    *  `PlayerHome`/`PlatformStats` already use, not `demo.all.length`. */
   readonly catalogSize: number;
-  endingTotalOf(campaignId: string): number;
+  /** The current version's ending ids (`endingIdsOf`): what `completionist` counts a
+   *  player's reached endings against, so an ending a later version removed never counts
+   *  toward it (issue #150). Empty for an unknown campaign or a kind without endings. */
+  endingIdsOf(campaignId: string): ReadonlySet<string>;
   readonly now: number;
   /** key: `${campaignId}:${endingId}`. Cross-player (platform-baselines.ts) -- only
    *  fetched when evaluateBadges runs for the owner; never for a public profile view. */
@@ -200,8 +204,11 @@ export const BADGES: readonly BadgeDefinition[] = [
         byCampaign.set(s.campaignId, set);
       }
       for (const [campaignId, endings] of byCampaign) {
-        const total = d.endingTotalOf(campaignId);
-        if (total > 0 && endings.size >= total) return true;
+        const current = d.endingIdsOf(campaignId);
+        if (current.size === 0) continue;
+        let found = 0;
+        for (const id of endings) if (current.has(id)) found++;
+        if (found >= current.size) return true;
       }
       return false;
     },
@@ -699,8 +706,8 @@ export async function evaluateBadges(
     // `composition.ts` derives it from `demo.core`, not `demo.all`.
     catalogKindIds: new Set(demo.core.map((c) => c.kindId)),
     catalogSize: demo.catalog.length,
-    endingTotalOf: (campaignId) =>
-      demo.findCampaign(campaignId)?.endingCount ?? 0,
+    endingIdsOf: (campaignId) =>
+      endingIdsOf(demo.registry.campaigns.get(campaignId)?.content),
     now: Date.now(),
     endingMedianSteps: medians,
     rejectedPercentile: percentile,

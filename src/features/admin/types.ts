@@ -16,6 +16,13 @@ export interface AdminCampaignStatus {
   readonly endingCount: number;
 }
 
+/** Active sessions still on an epoch the current publication has moved past (issue #151). */
+export interface AdminPinnedSessions {
+  readonly campaignId: string;
+  readonly version: string;
+  readonly sessions: number;
+}
+
 export interface AdminExtensionStatus {
   readonly id: string;
   readonly extends: string;
@@ -47,6 +54,8 @@ export interface AdminContentStatus {
   readonly campaigns: readonly AdminCampaignStatus[];
   readonly extensions: readonly AdminExtensionStatus[];
   readonly sources: readonly AdminSourceStatus[];
+  /** Absent from a server older than issue #151. */
+  readonly pinned?: readonly AdminPinnedSessions[];
 }
 
 export interface PendingSubmission {

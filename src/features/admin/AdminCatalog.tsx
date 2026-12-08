@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
-import type { AdminPanelProps } from "./types";
+import type { AdminPanelProps, AdminPinnedSessions } from "./types";
 import type { useAdminController } from "./useAdminController";
 export function AdminCatalog({
   demo,
   adminStatus,
 }: AdminPanelProps & ReturnType<typeof useAdminController>) {
   const { t } = useTranslation("admin");
+  const pinned = adminStatus?.pinned ?? [];
   return (
     <>
       <section className="admin-block">
@@ -19,6 +20,7 @@ export function AdminCatalog({
                 <th scope="col">{t("kind")}</th>
                 <th scope="col">{t("version")}</th>
                 <th scope="col">{t("endings")}</th>
+                {demo.apiUrl && <th scope="col">{t("pinnedSessions")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -37,6 +39,15 @@ export function AdminCatalog({
                     <code>{campaign.version}</code>
                   </td>
                   <td>{campaign.endingCount}</td>
+                  {demo.apiUrl && (
+                    <td>
+                      {pinnedCell(
+                        pinned.filter(
+                          (p) => p.campaignId === campaign.campaignId,
+                        ),
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -72,4 +83,14 @@ export function AdminCatalog({
       )}
     </>
   );
+}
+
+/** Each old version a campaign's active sessions are still on, with how many: `1.0.0 × 2`. */
+function pinnedCell(rows: readonly AdminPinnedSessions[]) {
+  if (rows.length === 0) return "0";
+  return rows.map((row) => (
+    <div key={row.version}>
+      <code>{row.version}</code> × {row.sessions}
+    </div>
+  ));
 }

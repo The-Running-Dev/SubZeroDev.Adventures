@@ -342,6 +342,28 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-09 — GitHub Pages retired; the VPS is the only frontend host
+
+Context: since the 2026-12-03 cutover, both images have deployed through `container.yml` and the
+Infra repository's deploy workflow, and the frontend has been served from the VPS.
+`deploy.yml` only built Pages when `FRONTEND_HOST` was not `vps`, so it had been skipped on every
+push since. The Pages site still held the `adventures.subzerodev.com` custom domain.
+
+Chosen: delete `deploy.yml`, the Pages site, the `github-pages` environment and the
+`FRONTEND_HOST` variable. `container.yml` now always builds the frontend with
+`VITE_ENABLE_PWA=true`, which `FRONTEND_HOST=vps` already produced. Roll the frontend back by
+pinning an older `adventures-web` image (`docs/frontend-hosting.md`).
+
+Rejected: keeping Pages as a cold rollback target. A Pages build from current `main` serves only
+the root path, because the client-side redirect it needed was removed on 2026-12-03, so it was
+not a working fallback anyway.
+
+Not changed: the Content repository still publishes the campaign feed on GitHub Pages. That is a
+different site and remains the server's content source.
+
+Reversibility: moderate. It means restoring the workflow from history, re-creating the Pages site
+with the custom domain, and pointing DNS back.
+
 #### 2026-12-04 — Migrations are expand/contract, checked lexically in the server tests
 
 Context: issue #26's last open box asks for a migration rule, so two API versions can run

@@ -30,7 +30,7 @@ const reloadSnippet = (buildIdUrl: string) => `(() => {
   setInterval(() => void check(), 3000);
 })();`;
 
-// Build-only, and only when `PREVIEW_RELOAD=1` -- `deploy.yml` sets no such variable, so
+// Build-only, and only when `PREVIEW_RELOAD=1` -- `container.yml` sets no such variable, so
 // the production bundle never carries this and never polls.
 function previewReload(): Plugin {
   // Resolved from the config rather than hardcoded to "/": the poll has to be an absolute

@@ -10,7 +10,7 @@ push later.
 This document covers the two loops that avoid that, and the one thing that makes the
 CI round-trip cheap when you do have to take it.
 
-Nothing here changes how the site deploys. `deploy.yml` is untouched, and no preview build
+Nothing here changes how the site deploys. `container.yml` is untouched, and no preview build
 can become the deployed one — different host, different stack, different bundle.
 
 Everything below is wrapped by `scripts/dev.ps1`, which is usually what you want to type:
@@ -160,7 +160,7 @@ one and never a directory being replaced under them.
 **Open tabs reload themselves within ~3s.** The preview build — and only the preview build
 — carries a small script that polls `__build-id` and reloads when it changes
 (`vite.config.ts`'s `preview-reload`, gated on `PREVIEW_RELOAD=1`, which nothing in
-`deploy.yml` sets). The reload is a real page load, not HMR: state is lost, which for a
+`container.yml` sets). The reload is a real page load, not HMR: state is lost, which for a
 save-backed game is usually what you want anyway.
 
 To roll back, re-point the symlink by hand:

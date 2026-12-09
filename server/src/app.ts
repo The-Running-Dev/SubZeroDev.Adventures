@@ -60,7 +60,7 @@ export interface AppConfig {
    *  local `vite dev` (docs/preview.md), fed from `PREVIEW_ORIGINS` by `index.ts`.
    *
    *  Deliberately a second field rather than making `siteUrl` a list: `siteUrl` is also
-   *  the post-OAuth redirect target (`routes/identity.ts`) and the thing `deploy.yml`
+   *  the post-OAuth redirect target (`routes/identity.ts`) and the thing `container.yml`
    *  builds the site against, and both of those have to keep resolving to exactly one
    *  answer. Widening the CORS allowlist is the only thing a preview origin is entitled
    *  to; it does not become a site this server will redirect a browser to. */

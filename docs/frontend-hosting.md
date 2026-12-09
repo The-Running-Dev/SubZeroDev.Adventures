@@ -1,8 +1,10 @@
 # Frontend hosting on the existing VPS
 
-The frontend follows the API's existing GitOps deployment: GitHub Actions builds
-and publishes to GHCR, then triggers the same Portainer stack webhook. There is
-no Cloudflare Pages project, Wrangler dependency, new stack or new deploy secret.
+The frontend deploys exactly as the API does: GitHub Actions builds and publishes
+both images to GHCR, then the Infra repository's deploy workflow redeploys the
+stack on the VPS (`deploy/README.md`, "Deploys"). It is the only host. GitHub Pages
+was retired on 2026-12-09; there is no Cloudflare Pages project or Wrangler
+dependency either.
 
 ## Deployment contract
 
@@ -13,17 +15,16 @@ no Cloudflare Pages project, Wrangler dependency, new stack or new deploy secret
 - `.github/workflows/container.yml` publishes `adventures-api` and
   `adventures-web` through the shared container workflow with immutable commit
   tags and `:latest`. It tests the exact frontend image before publishing and
-  waits for both images before calling the existing
-  `PORTAINER_REDEPLOY_WEBHOOK_URL`, gated by existing `DEPLOY_ENABLED`. The
-  shared workflow's branch-tip gate stops an older run from overwriting the
-  moving tags a newer run pushed.
+  waits for both images before starting the Infra deploy, gated by
+  `DEPLOY_ENABLED`. The shared workflow's branch-tip gate stops an older run
+  from overwriting the moving tags a newer run pushed.
 - Root `docker-compose.yml` remains the existing Portainer Git stack. Its new
   `frontend` service pulls `ghcr.io/the-running-dev/adventures-web:latest`, is
   named `adventures-web`, and listens on HTTP port 8080 on `proxy-net`. It has no
   host port or connection to the database network. The existing API/database
   services, volume and stack name retain their identities.
-- The existing reverse proxy owns TLS. Its frontend upstream is
-  `http://adventures-web:8080`; the API upstream remains unchanged.
+- The Cloudflare tunnel owns TLS. Its `adventures` route points at
+  `http://adventures-web:8080` (`deploy/main.tf`).
 - Public build configuration is
   `VITE_API_URL=https://adventures-api.subzerodev.com`. It is a build argument,
   not a Portainer runtime setting. Changing it requires rebuilding the image.
@@ -44,42 +45,20 @@ cache immutably; HTML, service workers and manifests revalidate. The API is not
 proxied through this container. The matchers that decide all of this are in
 [frontend/default.conf](../frontend/default.conf).
 
-## First rollout
+## Cutover record
 
-1. Merge the prerequisite frontend PRs in order, then this deployment change.
-   The existing workflow publishes both images and invokes the configured stack
-   webhook. Confirm Portainer refreshed its Git checkout and shows the new
-   `frontend` service with a healthy `adventures-web` container. A webhook 2xx
-   alone is not proof that the stack applied the new Compose file.
-2. Preserve the current frontend DNS/proxy settings and GitHub Pages deployment
-   SHA. Configure the existing reverse proxy for `adventures.subzerodev.com` to
-   use `adventures-web:8080`, with HTTPS, and point frontend DNS at the VPS if it
-   currently resolves to GitHub Pages. Do not change the API origin, `SITE_URL`,
-   identity callback URLs or cookie policy.
-3. Check the image's `/__build-id` matches the deployed source SHA. Run:
+The frontend moved from GitHub Pages to the VPS in December 2026. `verify:hosting`
+passed 40/40 against the live host at 49d4c6a on 2026-12-03, after which the
+`public/404.html` and `index.html` client-side redirect that Pages needed were
+removed. Pages itself (its workflow, site and `github-pages` environment) and the
+`FRONTEND_HOST` repository variable that switched between the two hosts were
+removed on 2026-12-09. Verify any deployed revision with:
 
-   ```bash
-   EXPECTED_BUILD_REVISION=<full-source-sha> npm run verify:hosting -- https://adventures.subzerodev.com/
-   ```
+```bash
+EXPECTED_BUILD_REVISION=<full-source-sha> npm run verify:hosting -- https://adventures.subzerodev.com/
+```
 
-   This repeats the same 39 HTTP checks used against the container in CI. It
-   requires HTTPS for a public host and rejects an old build or broken fallback.
-
-4. Verify browser refresh and query/hash preservation on `/profile`, nested
-   discussions, `/u/<slug>`, `/oauth/consent`, and `/?campaign=<existing-id>`.
-   `/play/<id>` receives the shell now; the player route itself arrives in PR 7.
-   Test guest play/resume, member sign-in/progress/sign-out, credentialed API
-   calls, consent and OAuth return. Confirm the existing allowed-origin CORS
-   behavior and API-host-only Secure/HttpOnly/SameSite=Lax cookies.
-5. After the canonical hostname passes, set GitHub repository variable
-   `FRONTEND_HOST=vps`. This stops future GitHub Pages deployments and enables
-   external frontend verification after subsequent Portainer webhook calls.
-   No new deployment credential is required.
-6. Record the tested SHA, TLS/routing/auth results and rollback target in PR 3.
-   Only then remove the source `public/404.html` and the `spa_redirect` repair
-   from `index.html`, update their tests and verify again. Done 2026-12-03, after
-   `verify:hosting` passed 40/40 against the live host at 49d4c6a. PWA work
-   follows the verified host migration.
+It requires HTTPS for a public host and rejects an old build or broken fallback.
 
 ## Validation and rollback
 
@@ -89,26 +68,21 @@ its Docker healthcheck, then runs `frontend/hosting.test.mjs` against the live
 nginx server.
 The release workflow repeats that check before pushing the image.
 
-For a frontend-only rollback, set Portainer's `ADVENTURES_FRONTEND_IMAGE` to
-`ghcr.io/the-running-dev/adventures-web:<known-good-sha>` and redeploy the existing
-stack. Confirm `/__build-id`, direct routes and identity behavior. The API has its
+For a frontend-only rollback, set `ADVENTURES_FRONTEND_IMAGE` to
+`ghcr.io/the-running-dev/adventures-web:<known-good-sha>` in the stack's var-file and
+apply it with `./deploy/tofu.ps1`. Confirm `/__build-id`, direct routes and identity behavior. The API has its
 separate `ADVENTURES_API_IMAGE` pin; a frontend rollback requires no DB change.
 Remove the frontend pin to resume following `:latest` after recovery.
 
-For an initial-host migration rollback, restore the recorded DNS/proxy settings
-and the last known-good GitHub Pages deployment. Clear `FRONTEND_HOST` before
-resuming GitHub deployment, and restore a GitHub-compatible source revision if
-redirect cleanup has already merged. Never guess the former DNS target.
+Container CI does not prove the live host. Check `/__build-id` against the
+deployed SHA after every deploy.
 
-Live VPS rollout, reverse-proxy/DNS cutover and browser identity checks are not
-claimed by passing container CI. Record them against the actual deployed SHA.
+## PWA activation
 
-## PWA activation after cutover
-
-The frontend image enables service-worker registration only when the deployment
-workflow sees `FRONTEND_HOST=vps`. This keeps installation behind the verified VPS
-cutover above. Local production testing can set `VITE_ENABLE_PWA=true`; manual image
-builds use the `VITE_ENABLE_PWA=true` build argument. GitHub Pages does not enable it.
+Every image `container.yml` publishes enables service-worker registration
+(`VITE_ENABLE_PWA=true`). The Dockerfile defaults it to `false`, so a manual image
+build stays worker-free unless it passes `VITE_ENABLE_PWA=true`; local production
+testing can set the same variable.
 
 The generated worker precaches the complete application shell and both UI languages,
 using a build-derived cache version. It never intercepts API requests, fixture

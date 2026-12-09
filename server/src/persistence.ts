@@ -9,6 +9,7 @@ import type { Pool, PoolClient } from "pg";
 import {
   SESSION_PERSISTENCE_CONFLICT,
   type KindRegistry,
+  type SessionCheckpoint,
   type SessionInitialization,
   type SessionPersistence,
   type StoredSaveRecord,
@@ -83,6 +84,7 @@ function toSessionRecord(row: {
   replay_compatible: boolean;
   profile_id: string | null;
   initialization: SessionInitialization | null;
+  checkpoints: SessionCheckpoint[] | null;
   created_at: string;
   updated_at: string;
 }): StoredSessionRecord {
@@ -99,6 +101,7 @@ function toSessionRecord(row: {
     ...(row.initialization === null
       ? {}
       : { initialization: row.initialization }),
+    ...(row.checkpoints === null ? {} : { checkpoints: row.checkpoints }),
   };
 }
 
@@ -218,6 +221,7 @@ function sessionDigest(record: StoredSessionRecord): string {
         updatedAt: record.updatedAt,
         profileId: record.profileId,
         initialization: record.initialization,
+        checkpoints: record.checkpoints,
       }),
     )
     .digest("hex");
@@ -285,7 +289,7 @@ export function createPostgresPersistence(
     sessionId: string,
   ): Promise<StoredSessionRecord | undefined> {
     const { rows } = await pool.query(
-      `select session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, initialization, created_at, updated_at
+      `select session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, initialization, checkpoints, created_at, updated_at
        from sessions where session_id = $1`,
       [sessionId],
     );
@@ -357,8 +361,8 @@ export function createPostgresPersistence(
         const progress = deriveProgressColumns(kinds, record.blob);
         const query = (db: Pool | PoolClient) =>
           db.query(
-            `insert into sessions (session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, created_at, updated_at, campaign_id, status, ending_id, step_count, initialization)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            `insert into sessions (session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, created_at, updated_at, campaign_id, status, ending_id, step_count, initialization, checkpoints)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
            on conflict (session_id) do update set
              blob = excluded.blob,
              audience = excluded.audience,
@@ -367,6 +371,7 @@ export function createPostgresPersistence(
              replay_compatible = excluded.replay_compatible,
              profile_id = excluded.profile_id,
              initialization = excluded.initialization,
+             checkpoints = excluded.checkpoints,
              updated_at = excluded.updated_at,
              campaign_id = excluded.campaign_id,
              status = excluded.status,
@@ -390,6 +395,9 @@ export function createPostgresPersistence(
               record.initialization === undefined
                 ? null
                 : JSON.stringify(record.initialization),
+              record.checkpoints === undefined
+                ? null
+                : JSON.stringify(record.checkpoints),
             ],
           );
         let rowCount: number | null;

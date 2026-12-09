@@ -126,6 +126,7 @@ describeIfDb("migrateOnStart", () => {
         ...row,
         initialization: null,
         campaign_version: null,
+        checkpoints: null,
       })),
     );
     expect((await scratch.query("select * from saves")).rows).toStrictEqual(

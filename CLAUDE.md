@@ -342,6 +342,29 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-09 — Session checkpoints persist in Postgres; the engine's world-graph-mvp is the D13 slice
+
+Context: engine contract 20 §7.2 says a session record's `checkpoints` are history. Only a
+live commit writes one, none is ever recomputed, and "an adapter stores the field and returns
+it unchanged". The Postgres adapter dropped the field. So a session reloaded after a restart
+captured only the checkpoints of entries committed since. `compareCheckpoints` then could not
+show that a replay reaches the same state digests for the earlier entries. D13 needs exactly
+that: a world-graph session played across a restart, captured and replayed.
+
+Chosen: migration 022 adds a nullable `sessions.checkpoints jsonb`, and `persistence.ts`
+reads and writes it beside `initialization`. NULL means none were recorded. There is no
+backfill, because the engine never recomputes a checkpoint. `saves` gets no column, since the
+save envelope carries no checkpoints (§10.2). `server/src/world-graph-slice.test.ts` hosts
+the engine's own `world-graph-mvp`, published through `toPortable` with no local rules. It
+plays the objective across a pool-and-runtime restart, captures the session, and replays it
+to `compareCheckpoints` equal and the same player view. Reverting the read leaves only the
+post-restart checkpoint, and the test fails.
+
+Rejected: comparing only the replay verdict. It proves the actions replay, not that each
+entry reproduces the state it committed live.
+
+Reversibility: cheap. The column is additive, and an older release ignores it.
+
 #### 2026-12-09 — GitHub Pages retired; the VPS is the only frontend host
 
 Context: since the 2026-12-03 cutover, both images have deployed through `container.yml` and the

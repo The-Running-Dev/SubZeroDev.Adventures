@@ -4,6 +4,7 @@
  * (`src/play/composition.ts`), so `createInMemorySessionStore` (which treats persistence
  * as a write-through cache, reading on miss) needs no changes to run against this.
  */
+import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import {
   SESSION_PERSISTENCE_CONFLICT,
@@ -189,6 +190,39 @@ function conflictError(message: string): Error {
   return conflict;
 }
 
+/** JSON with every object's keys sorted, so a `jsonb` column's reordered keys compare equal. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value !== null && typeof value === "object")
+    return `{${Object.entries(value)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`)
+      .join(",")}}`;
+  return JSON.stringify(value);
+}
+
+/** Digest of every column a session write sets, picked explicitly: the engine's record may
+ *  carry fields this adapter does not store. */
+function sessionDigest(record: StoredSessionRecord): string {
+  return createHash("sha256")
+    .update(
+      canonicalJson({
+        sessionId: record.sessionId,
+        blob: record.blob,
+        audience: record.audience,
+        attemptCounter: record.attemptCounter,
+        revision: record.revision,
+        replayCompatible: record.replayCompatible,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+        profileId: record.profileId,
+        initialization: record.initialization,
+      }),
+    )
+    .digest("hex");
+}
+
 export function createPostgresPersistence(
   pool: Pool,
   kinds: KindRegistry,
@@ -247,18 +281,63 @@ export function createPostgresPersistence(
     }
   }
 
+  async function readSession(
+    sessionId: string,
+  ): Promise<StoredSessionRecord | undefined> {
+    const { rows } = await pool.query(
+      `select session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, initialization, created_at, updated_at
+       from sessions where session_id = $1`,
+      [sessionId],
+    );
+    return rows[0] ? toSessionRecord(rows[0]) : undefined;
+  }
+
+  /**
+   * Settles a session write that failed without a verdict (GameEngine register, "Durable
+   * adapter recovery is unproven"). A dropped connection between `COMMIT` and its reply
+   * leaves the caller not knowing whether the row moved, so this re-reads it:
+   *
+   * - at `record.revision` (the expected revision + 1) with the same digest: the write landed,
+   *   so it is reported as accepted and the engine publishes it;
+   * - at the expected revision, or absent for a new session: it did not land, so the original
+   *   error stands, the engine reports `storage_failure` and keeps its cache, and a retry is
+   *   safe -- the retry is the same compare-and-swap, so a commit that lands late cannot be
+   *   applied twice;
+   * - anything else -- another writer took the revision, or the row is gone: a conflict, so
+   *   the engine evicts its cached record and the next call re-reads this row.
+   *
+   * If the re-read fails too, the original error stands; the next compare-and-swap decides.
+   */
+  async function settle(
+    record: StoredSessionRecord,
+    failure: unknown,
+  ): Promise<void> {
+    const stored = await readSession(record.sessionId).catch(() => {
+      throw failure;
+    });
+    if (
+      stored?.revision === record.revision &&
+      sessionDigest(stored) === sessionDigest(record)
+    )
+      return;
+    if (
+      stored === undefined
+        ? record.revision === 0
+        : stored.revision === record.revision - 1
+    )
+      throw failure;
+    throw conflictError(
+      `session store: write for session "${record.sessionId}" at revision ${record.revision} failed and another write holds the row`,
+    );
+  }
+
   return {
     sessions: {
       async get(sessionId) {
         counters.cacheMisses += 1;
-        const { rows } = await pool.query(
-          `select session_id, blob, audience, attempt_counter, revision, replay_compatible, profile_id, initialization, created_at, updated_at
-           from sessions where session_id = $1`,
-          [sessionId],
-        );
-        if (!rows[0]) return undefined;
-        recordBlob(counters.readBlobBytes, rows[0].blob as string);
-        return toSessionRecord(rows[0]);
+        const record = await readSession(sessionId);
+        if (record) recordBlob(counters.readBlobBytes, record.blob);
+        return record;
       },
       /**
        * Compare-and-swap on `revision` (engine `StoredSessionRecord.revision`, 04-core §7.2):
@@ -313,14 +392,25 @@ export function createPostgresPersistence(
                 : JSON.stringify(record.initialization),
             ],
           );
-        const rowCount = fence
-          ? await fenced(
-              { table: "session_epochs", sessionId: record.sessionId },
-              record.blob,
-              record.revision === 0,
-              async (client) => (await query(client)).rowCount,
-            )
-          : (await query(pool)).rowCount;
+        let rowCount: number | null;
+        try {
+          rowCount = fence
+            ? await fenced(
+                { table: "session_epochs", sessionId: record.sessionId },
+                record.blob,
+                record.revision === 0,
+                async (client) => (await query(client)).rowCount,
+              )
+            : (await query(pool)).rowCount;
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.name === SESSION_PERSISTENCE_CONFLICT
+          )
+            throw error;
+          await settle(record, error);
+          rowCount = 1;
+        }
         if (rowCount === 0)
           throw conflictError(
             `session store: concurrent write conflict for session "${record.sessionId}" at revision ${record.revision}`,

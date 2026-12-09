@@ -42,13 +42,13 @@ through the tunnel beside the API. Its DNS record was a CNAME to GitHub Pages un
 adopted by an `import` in `main.tf`. `public_route` pins the deploy health check to the API host; without
 it the module would poll the frontend, the first route key in sort order.
 
-The repository variable `FRONTEND_HOST=vps` makes `container.yml` build the frontend with the service
-worker enabled (`VITE_ENABLE_PWA`) and skips the GitHub Pages deploy. Verify the live host with
+`container.yml` always builds the frontend with the service worker enabled (`VITE_ENABLE_PWA=true`).
+Verify the live host with
 `EXPECTED_BUILD_REVISION=<full sha> npm run verify:hosting -- https://adventures.subzerodev.com/`.
 
-Rollback: clear `FRONTEND_HOST`, re-run the Pages deploy, drop the `adventures` route and its import,
-`tofu state rm 'module.app.cloudflare_dns_record.route["adventures"]'`, point the record back at
-`the-running-dev.github.io` (proxied) and apply.
+GitHub Pages was retired on 2026-12-09: its workflow, site and environment are gone, so there is no
+Pages rollback. Roll the frontend back by pinning an older `adventures-web` image instead
+([docs/frontend-hosting.md](../docs/frontend-hosting.md)).
 
 ## Platform's edge
 

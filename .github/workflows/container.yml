@@ -61,7 +61,7 @@ jobs:
       submodules: true
       build-args: |
         ADVENTURES_BUILD_REVISION=${{ github.sha }}
-        VITE_ENABLE_PWA=${{ vars.FRONTEND_HOST == 'vps' }}
+        VITE_ENABLE_PWA=true
         VITE_API_URL=https://adventures-api.subzerodev.com
       tags: sha latest
       # The Dockerfile's HEALTHCHECK on /__build-id gates readiness; the script then checks

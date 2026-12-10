@@ -65,7 +65,7 @@ provider "portainer" {
 }
 
 module "app" {
-  source = "git::https://github.com/The-Running-Dev/SubZeroDev.Infra.git//modules/app?ref=v2.2.0"
+  source = "git::https://github.com/The-Running-Dev/SubZeroDev.Infra.git//modules/app?ref=v2.8.0"
 
   # Keep compose_files fixed: the Portainer provider replaces the whole stack (every container, the tunnel
   # connector and Postgres with it) when its additional files change.
@@ -113,9 +113,12 @@ module "app" {
     access_client_id     = var.cf_access_client_id
     access_client_secret = var.cf_access_client_secret
   }
-  dispatch_token  = var.dispatch_token # stored as INFRA_DISPATCH_TOKEN; starts the Infra deploy workflow
-  git_credentials = null               # the repository is public
-  registry_ids    = [1]                # the shared ghcr.io registry
+  # The deploy job mints a short-lived token from this GitHub App (Actions write on Infra only) to start the
+  # Infra deploy workflow; stored as INFRA_DISPATCH_APP_CLIENT_ID and INFRA_DISPATCH_APP_KEY.
+  dispatch_app_client_id   = var.dispatch_app_client_id
+  dispatch_app_private_key = var.dispatch_app_private_key
+  git_credentials          = null # the repository is public
+  registry_ids             = [1]  # the shared ghcr.io registry
 
   write_app_record = false # written below, through github.infra
 }

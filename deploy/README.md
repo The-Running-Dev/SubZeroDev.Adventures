@@ -2,7 +2,7 @@
 
 Manages the production Adventures stack on the VPS through `modules/app` of SubZeroDev.Infra:
 the Portainer Git stack (stack 26, project `subzerodev-adventures`), the Cloudflare tunnel route and DNS
-record for `adventures-api.subzerodev.com`, and the GitHub `production` environment (`INFRA_DISPATCH_TOKEN`).
+record for `adventures-api.subzerodev.com`, and the GitHub `production` environment (`INFRA_DISPATCH_APP_CLIENT_ID` and `INFRA_DISPATCH_APP_KEY`).
 
 Run everything through `./deploy/tofu.ps1`; it loads credentials from your User-scope environment and the
 stack's values from a private var-file outside the repository.

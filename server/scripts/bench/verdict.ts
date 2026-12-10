@@ -15,6 +15,7 @@ export function verifyControls(reference: Report, actual: Report) {
       verification: row.verification,
       bytesWritten: row.bytesWritten,
       adapterCalls: row.adapterCalls,
+      replayFixture: row.captureReplay.fixture,
     }));
   assert.deepEqual(states(actual), states(reference));
   const many = (report: Report) =>

@@ -125,6 +125,27 @@ jobs:
       - name: Test
         run: npm test --prefix server
 
+      # verification: true
+      - name: Typecheck the D05 benchmark runner
+        run: server/node_modules/.bin/tsc -p server/tsconfig.bench.json
+
+      # The D05 runner imports the pinned engine's benchmark harness by path, so an
+      # engine bump can break it without touching server/. This one-scenario smoke
+      # (about 2 s) also re-proves the fence's negative controls: an unadmitted start
+      # and a write against deleted content are both refused, and the unfenced
+      # control accepts them. It is not a performance gate: see
+      # docs/d05-postgres-qualification.md.
+      # verification: true
+      - name: D05 fenced PostgreSQL smoke
+        env:
+          BENCH_DATABASE_URL: postgres://adventures:adventures@localhost:5432/adventures_d05_control
+        run: |
+          psql "$DATABASE_URL" -c 'create database adventures_d05_control'
+          node --expose-gc --import ./server/node_modules/tsx/dist/loader.mjs \
+            server/scripts/bench/run-fence-on.ts --scenario story-bureaucracy \
+            --runs 1 --out "$RUNNER_TEMP/d05-smoke"
+          node -e 'const v = require(process.argv[1]); if (!v.complete || v.results.some((r) => !r.checks.length)) process.exit(1)' "$RUNNER_TEMP/d05-smoke/verdict.json"
+
   offline-e2e:
     name: offline-e2e
     # The job budget absorbs runner setup, which this job does not control: on 2026-12-03

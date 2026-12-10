@@ -4,7 +4,7 @@ name: Container
 # container workflow. Pull requests build and smoke-test both images and push nothing.
 #
 # Deploys go through the Infra repository's deploy workflow (D38). The Portainer credentials live only
-# there; this repository holds INFRA_DISPATCH_TOKEN (production environment), which can start that
+# there; this repository holds INFRA_DISPATCH_APP_CLIENT_ID and INFRA_DISPATCH_APP_KEY (production environment), which can start that
 # workflow and nothing else. deploy/ (OpenTofu) writes the token and the stack's configuration. The
 # deployed image is the API, pinned by digest; its /readyz reports the commit, which the deploy waits for.
 # The frontend rides :latest and is pulled by the same redeploy.
@@ -88,9 +88,17 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: infra
+        with:
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.INFRA_DISPATCH_APP_KEY }}
+          owner: AbsoluteZeroDev
+          repositories: SubZeroDev.Infra
+          permission-actions: write
       - uses: The-Running-Dev/GitHub-ActionTemplates/actions/infra-deploy@a5f124ede36c9e823fc8a7092c791a662cb5b016 # v2.4.1
         with:
           app: adventures
           digest: ${{ needs.api.outputs.digest }}
-          token: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+          token: ${{ steps.infra.outputs.token }}
           infra-repository: AbsoluteZeroDev/SubZeroDev.Infra

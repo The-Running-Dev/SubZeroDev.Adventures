@@ -73,10 +73,10 @@ forwards `/readyz`, so the health check still reads Adventures' own revision.
   repository, so the attachment arrives with the first deploy after it merges; the route does not move until
   the apply. The attachment lives in `compose.tunnel.yaml`, not in a file of its own, because adding a file to
   `compose_files` makes the Portainer provider replace the whole stack.
-- The `adventures-edge` stack has created `adventures-edge-upstream` (`docker network inspect adventures-edge-upstream`).
-  `docker-compose.yml` attaches the API there, where the edge reaches it as `adventures-api:8787`. The base
-  file needs it, not only `compose.tunnel.yaml`: without it, every stack update fails and Adventures keeps
-  running as it was.
+- The `adventures-edge` stack has created `adventures-edge-upstream`
+  (`docker network inspect adventures-edge-upstream`). `docker-compose.yml` attaches the API there, where the
+  edge reaches it as `adventures-api:8787`. The base file needs it, not only `compose.tunnel.yaml`: without it,
+  every stack update fails and Adventures keeps running as it was.
 
 ### Cutover
 

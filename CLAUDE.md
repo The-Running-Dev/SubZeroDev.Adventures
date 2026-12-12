@@ -111,8 +111,9 @@ mirrors how `SubZeroDev.com` and `SubZeroDev.Blog/tools/blog-mcp` are laid out.
 - **`docker-compose.yml` (root) is the deployment stack.** It pulls
   `ghcr.io/the-running-dev/adventures-api` and `adventures-web` and builds nothing.
   Manual Compose usage requires a `.env` beside it
-  (copy `.env.example`) and a pre-existing external `proxy-net` network — TLS and public
-  routing belong to whatever reverse proxy already lives on that network, not to this repo.
+  (copy `.env.example`) and the external `adventures-edge-upstream` network, which
+  SubZeroDev.Platform's `adventures-edge` stack creates. TLS and public routing belong to
+  the Cloudflare tunnel (`compose.tunnel.yaml`, `deploy/`), not to this file.
 - **`server/docker-compose.yml` is the dev stack.** `build: context: ..` — the context is
   the repo root, because the image needs `engine/`, `shared/`, and `server/`. Its image is
   tagged `subzerodev-adventures-api:dev`, deliberately never the GHCR name.

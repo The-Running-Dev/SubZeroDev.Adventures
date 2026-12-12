@@ -1,6 +1,6 @@
-# Cloudflare Tunnel connector for the VPS. It joins `proxy-net`, where both `adventures-api` and
-# `adventures-web` already live, so nothing is published on the host. TUNNEL_TOKEN comes from the
-# stack environment (deploy/, OpenTofu). Layer it over docker-compose.yml.
+# Cloudflare Tunnel connector for the VPS. It joins `edge`, docker-compose.yml's own network, where
+# `adventures-web` and `adventures-api` live, so nothing is published on the host. TUNNEL_TOKEN comes
+# from the stack environment (deploy/, OpenTofu). Layer it over docker-compose.yml.
 #
 # It also joins `adventures-edge-ingress`, the network SubZeroDev.Platform's `adventures-edge` stack creates,
 # at 10.213.80.10: the address the edge trusts for X-Forwarded-For (Platform deploy/adventures-edge,
@@ -22,7 +22,7 @@ services:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
     networks:
-      proxy-net: {}
+      edge: {}
       adventures-edge-ingress:
         ipv4_address: 10.213.80.10
     depends_on:

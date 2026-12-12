@@ -53,7 +53,8 @@ Pages rollback. Roll the frontend back by pinning an older `adventures-web` imag
 ## Platform's edge
 
 The `adventures-api` route points at `http://adventures-edge-ingress:8080`: Platform's edge in `PassThrough`
-mode, its own stack, which forwards every path to `adventures-api:8787` over `proxy-net`. Players keep
+mode, its own stack, which forwards every path to `adventures-api:8787` over `adventures-edge-upstream`, a
+network that stack creates and the API joins (`docker-compose.yml`). Players keep
 `adventures-api.subzerodev.com`, their session cookies and the OIDC `redirect_uri`; the edge forwards
 `Cookie`, `Origin` and `Set-Cookie` unchanged and never `Authorization`. Deploys are unchanged: the edge
 forwards `/readyz`, so the health check still reads Adventures' own revision.
@@ -72,6 +73,10 @@ forwards `/readyz`, so the health check still reads Adventures' own revision.
   repository, so the attachment arrives with the first deploy after it merges; the route does not move until
   the apply. The attachment lives in `compose.tunnel.yaml`, not in a file of its own, because adding a file to
   `compose_files` makes the Portainer provider replace the whole stack.
+- The `adventures-edge` stack has created `adventures-edge-upstream`
+  (`docker network inspect adventures-edge-upstream`). `docker-compose.yml` attaches the API there, where the
+  edge reaches it as `adventures-api:8787`. The base file needs it, not only `compose.tunnel.yaml`: without it,
+  every stack update fails and Adventures keeps running as it was.
 
 ### Cutover
 
@@ -93,7 +98,8 @@ forwards `/readyz`, so the health check still reads Adventures' own revision.
 The network attachment can stay through a rollback. Before the `adventures-edge` stack or its network is
 removed, take `adventures-edge-ingress` out of `compose.tunnel.yaml` and let that deploy finish. Otherwise the
 next Adventures deploy fails on the missing network, and Compose cannot remove the network while
-`cloudflared` is attached to it.
+`cloudflared` is attached to it. The same holds for `adventures-edge-upstream`: take the API off it in
+`docker-compose.yml`, and give the edge another way to reach the API, before that network is removed.
 
 In an emergency the same change can be made on the tunnel in the Cloudflare dashboard. The next `plan` then
 shows the drift; commit the route to match before applying anything else.

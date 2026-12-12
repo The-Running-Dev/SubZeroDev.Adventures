@@ -10,16 +10,17 @@
 # the previous compose.prod.yml needed `build: !reset null` to un-declare things it had
 # inherited, which meant neither file described a whole stack.
 #
-# The frontend joins proxy-net as adventures-web:8080.
-# TLS and public routing are not this file's to declare. `api` joins the pre-existing
-# `proxy-net` and nothing more; whatever terminates TLS on that network forwards to
-# `adventures-api:8787` by container name. That boundary moved out of this repo when the
-# bundled Caddy service and Caddyfile were dropped.
+# The frontend and `api` join `edge`, this stack's own network, as adventures-web:8080 and
+# adventures-api:8787. TLS and public routing are not this file's to declare: the tunnel
+# connector (compose.tunnel.yaml) joins `edge` too and forwards to those names by container
+# name. `api` also joins `adventures-edge-upstream`, where SubZeroDev.Platform's Adventures
+# edge reaches it. The stack no longer joins the shared `proxy-net`, so no other app's
+# container can reach the API or the frontend directly (SubZeroDev.Infra issue 30).
 #
 # Operator prerequisites, none of them handled here:
-#   - `proxy-net` must already exist (`docker network create proxy-net`). Declared
-#     `external: true`, so Compose fails fast rather than silently creating an isolated
-#     network the reverse proxy is not attached to.
+#   - `adventures-edge-upstream` must already exist: SubZeroDev.Platform's `adventures-edge`
+#     stack creates it (deploy/adventures-edge). Declared `external: true`, so Compose fails
+#     fast rather than silently creating a network the edge is not attached to.
 #   - The variables below with a `:?` interpolation and no default. Deployed via
 #     Portainer, set these in the stack's own "Environment variables" -- Portainer feeds
 #     them into `${...}` interpolation directly and never writes a `.env` file, so an
@@ -68,14 +69,17 @@ x-adventures-api-common: &adventures-api-common
   # ENOTFOUND while the host itself resolves perfectly. That is exactly what took this
   # deployment down: `getaddrinfo ENOTFOUND` against the configured OIDC issuer, with
   # nothing in this file's networking having changed. Naming resolvers here removes the
-  # dependency on the host's resolver being routable from `adventures-internal`/`proxy-net`.
+  # dependency on the host's resolver being routable from `adventures-internal`/`edge`.
   #
   # Container-to-container names (`db`) are unaffected: Docker's embedded DNS answers those
   # itself and only forwards what it cannot answer.
   #
-  # This does not help if the container has no egress at all -- if `proxy-net` were created
-  # `--internal`, these resolvers would be just as unreachable as the host's. Diagnose that
-  # case with `docker network inspect proxy-net | grep -i internal` before assuming DNS.
+  # This does not help if the container has no egress at all -- if every network it joins
+  # were `--internal`, these resolvers would be just as unreachable as the host's.
+  # `adventures-edge-upstream` is internal (Platform declares it so); `adventures-internal` and
+  # `edge` are not.
+  # Diagnose that case with `docker network inspect <network> | grep -i internal` before
+  # assuming DNS.
   dns:
     - 1.1.1.1
     - 9.9.9.9
@@ -145,7 +149,8 @@ services:
     pull_policy: always
     restart: unless-stopped
     logging: *bounded-logs
-    # Static assets only. TLS terminates at the existing reverse proxy.
+    # Static assets only. TLS terminates at Cloudflare; the tunnel connector reaches this
+    # container on `edge`.
     # No host ports, database network, API credentials or writable content mounts.
     read_only: true
     # The only two paths nginx writes: its pid file and the request temp directories it
@@ -166,7 +171,7 @@ services:
     cap_drop:
       - ALL
     networks:
-      - proxy-net
+      - edge
 
   db:
     image: postgres:17
@@ -185,8 +190,8 @@ services:
       timeout: 3s
       retries: 20
     # Only adventures-internal, deliberately. Nothing publishes a port for it either, so
-    # Postgres is reachable from `api` and nothing else -- putting it on the
-    # shared proxy-net would expose it to every unrelated container on that network.
+    # Postgres is reachable from `api` and nothing else -- putting it on `edge` would expose
+    # it to the tunnel connector and the frontend, which have no use for it.
     networks:
       - adventures-internal
 
@@ -234,12 +239,14 @@ services:
       retries: 3
       start_period: 60s
       start_interval: 2s
-    # Publishes no port: the reverse proxy reaches it over proxy-net. The service name
-    # `api` is too generic to rely on for resolution on a network shared with unrelated
-    # stacks, so the proxy should target the container name above.
+    # Publishes no port. Platform's Adventures edge reaches it as `adventures-api:8787` on
+    # `adventures-edge-upstream`; the tunnel connector can reach it on `edge`, for the
+    # rollback route in deploy/main.tf. Callers target the container name above: the service
+    # name `api` is too generic to rely on on a network another stack's containers join.
     networks:
       - adventures-internal
-      - proxy-net
+      - edge
+      - adventures-edge-upstream
     depends_on:
       db:
         condition: service_healthy
@@ -251,7 +258,12 @@ volumes:
   adventures-ledger:
 
 networks:
-  # Not created here -- see the operator prerequisites above.
-  proxy-net:
+  # This stack's own network: the tunnel connector, the frontend and `api`. Not `internal`,
+  # because the connector reaches Cloudflare through it.
+  edge:
+  # Platform's Adventures edge -> `api`, and nothing else. Created by the `adventures-edge`
+  # stack, `internal` there; see the operator prerequisites above. While `api` is attached,
+  # that stack cannot remove it: take `api` off it first.
+  adventures-edge-upstream:
     external: true
   adventures-internal:

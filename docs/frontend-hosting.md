@@ -20,7 +20,8 @@ dependency either.
   from overwriting the moving tags a newer run pushed.
 - Root `docker-compose.yml` remains the existing Portainer Git stack. Its new
   `frontend` service pulls `ghcr.io/the-running-dev/adventures-web:latest`, is
-  named `adventures-web`, and listens on HTTP port 8080 on `proxy-net`. It has no
+  named `adventures-web`, and listens on HTTP port 8080 on `edge`, the stack's own
+  network, where the tunnel connector reaches it. It has no
   host port or connection to the database network. The existing API/database
   services, volume and stack name retain their identities.
 - The Cloudflare tunnel owns TLS. Its `adventures` route points at

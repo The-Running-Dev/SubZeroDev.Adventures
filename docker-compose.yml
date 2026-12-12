@@ -76,7 +76,8 @@ x-adventures-api-common: &adventures-api-common
   #
   # This does not help if the container has no egress at all -- if every network it joins
   # were `--internal`, these resolvers would be just as unreachable as the host's.
-  # `adventures-edge-upstream` is internal; `adventures-internal` and `edge` are not.
+  # `adventures-edge-upstream` is internal (Platform declares it so); `adventures-internal` and
+  # `edge` are not.
   # Diagnose that case with `docker network inspect <network> | grep -i internal` before
   # assuming DNS.
   dns:

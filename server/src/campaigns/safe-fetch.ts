@@ -1,8 +1,8 @@
 /**
  * A `fetch` that refuses to reach anything on a private, loopback, or link-local network --
  * the guard a player-submitted URL source needs and an admin-added one does not (an admin is
- * already a trusted operator; a player is not, and this server sits on the same Docker network
- * as its own database and other unrelated containers on the shared `proxy-net`). Resolves the
+ * already a trusted operator; a player is not, and this server sits on Docker networks with its
+ * own databases, the frontend, the tunnel connector and Platform's Adventures edge). Resolves the
  * hostname itself and checks the *resolved* address rather than the literal hostname, so a DNS
  * name that merely points at an internal address is caught the same as a literal IP would be;
  * refuses to follow a redirect rather than re-validating its target, since the target is

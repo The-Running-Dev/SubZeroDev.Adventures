@@ -53,7 +53,8 @@ Pages rollback. Roll the frontend back by pinning an older `adventures-web` imag
 ## Platform's edge
 
 The `adventures-api` route points at `http://adventures-edge-ingress:8080`: Platform's edge in `PassThrough`
-mode, its own stack, which forwards every path to `adventures-api:8787` over `proxy-net`. Players keep
+mode, its own stack, which forwards every path to `adventures-api:8787` over `adventures-edge-upstream`, a
+network that stack creates and the API joins (`docker-compose.yml`). Players keep
 `adventures-api.subzerodev.com`, their session cookies and the OIDC `redirect_uri`; the edge forwards
 `Cookie`, `Origin` and `Set-Cookie` unchanged and never `Authorization`. Deploys are unchanged: the edge
 forwards `/readyz`, so the health check still reads Adventures' own revision.

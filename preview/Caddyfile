@@ -1,5 +1,5 @@
-# Plain HTTP on 8080. TLS and the public hostname belong to whatever reverse proxy already
-# owns proxy-net, exactly as for the deployment stack -- this file must never grow an
+# Plain HTTP on 8080. TLS and the public hostname belong to whatever serves the preview on
+# PREVIEW_NETWORK (a tunnel connector or a reverse proxy) -- this file must never grow an
 # `https://` site block or Caddy would try to provision its own certificate.
 :8080 {
 	root * /srv/current

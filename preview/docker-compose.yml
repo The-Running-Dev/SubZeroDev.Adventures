@@ -14,9 +14,10 @@
 #   docker compose -f preview/docker-compose.yml up -d
 #
 # Operator prerequisites:
-#   - `proxy-net` must already exist, same as the deployment stack. Whatever terminates TLS
-#     on that network routes dev.adventures.subzerodev.com to `adventures-preview:8080` by
-#     container name.
+#   - PREVIEW_NETWORK names an existing network, and whatever serves
+#     dev.adventures.subzerodev.com on it (a tunnel connector or a reverse proxy) routes to
+#     `adventures-preview:8080` by container name. There is no default, and a network this
+#     stack shares with another project needs an entry in Infra's exposure allowlist.
 #   - The host directory below must exist and be writable by the SSH user that
 #     `deploy-preview.mjs` connects as: `mkdir -p /srv/adventures-preview/releases`.
 #     Nothing here creates it -- a bind mount would be silently created as root-owned and
@@ -45,8 +46,9 @@ services:
       # itself would resolve to a path that does not exist inside the container.
       - "${PREVIEW_ROOT:-/srv/adventures-preview}:/srv:ro"
     networks:
-      - proxy-net
+      - ingress
 
 networks:
-  proxy-net:
+  ingress:
     external: true
+    name: "${PREVIEW_NETWORK:?Set PREVIEW_NETWORK to the network the preview's ingress is on}"

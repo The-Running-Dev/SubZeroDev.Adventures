@@ -121,11 +121,13 @@ add a commit to every iteration to buy nothing.
 ```bash
 mkdir -p /srv/adventures-preview/releases
 chown -R "$USER" /srv/adventures-preview
-docker compose -f preview/docker-compose.yml up -d
+PREVIEW_NETWORK=<ingress network> docker compose -f preview/docker-compose.yml up -d
 ```
 
-Point the reverse proxy on `proxy-net` at `adventures-preview:8080` for
-`dev.adventures.subzerodev.com`, the same way it already routes the API. The directory must
+`PREVIEW_NETWORK` names an existing network, and whatever serves
+`dev.adventures.subzerodev.com` on it (a tunnel connector or a reverse proxy) routes to
+`adventures-preview:8080`. There is no default, and a network shared with another project
+needs an entry in Infra's exposure allowlist. The directory must
 exist and be owned by the SSH user before the container starts — Docker would otherwise
 create it root-owned and every deploy would fail on permissions.
 

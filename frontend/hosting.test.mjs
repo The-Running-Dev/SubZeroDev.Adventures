@@ -44,6 +44,7 @@ for (const path of [
   "/captures",
   "/start",
   "/request-invite",
+  "/request-invite/confirm",
   "/play/foo",
   "/discussions/123",
   "/u/someone",

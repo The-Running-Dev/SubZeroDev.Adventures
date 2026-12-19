@@ -12,7 +12,15 @@ export const accountEn = {
   inviteSubmit: "Send request",
   inviteSending: "Sending request…",
   inviteReceived:
-    "Request received. You can keep playing as a guest. If your invitation arrives, set up your passkey and come back to this browser to sign in and keep your progress.",
+    "Check your email. Open the link we sent within 24 hours to confirm your request. You can keep playing as a guest meanwhile.",
+  confirmInvite: "Confirm your invite request",
+  inviteConfirming: "Confirming your request…",
+  inviteConfirmed:
+    "Request confirmed. If your invitation arrives, set up your passkey and come back to the browser where you played as a guest to sign in and keep your progress.",
+  inviteConfirmInvalid:
+    "This link has expired or isn't valid. Request an invite again to get a new one.",
+  inviteConfirmFailed: "Couldn't confirm your request. Try again.",
+  inviteConfirmRetry: "Try again",
   inviteKeepPlaying: "Keep playing",
   inviteAlreadyMember: "You're already signed in.",
   inviteUnavailable: "Invite requests are currently closed.",
@@ -58,7 +66,15 @@ export const accountBg = {
   inviteSubmit: "Изпрати заявката",
   inviteSending: "Изпращане на заявката…",
   inviteReceived:
-    "Получихме заявката ти. Можеш да продължиш да играеш като гост. Ако получиш покана по имейл, настрой ключа си за достъп и влез от този браузър, за да запазиш напредъка си.",
+    "Провери имейла си. Отвори връзката, която ти изпратихме, в рамките на 24 часа, за да потвърдиш заявката. Междувременно можеш да продължиш да играеш като гост.",
+  confirmInvite: "Потвърди заявката за покана",
+  inviteConfirming: "Потвърждаваме заявката ти…",
+  inviteConfirmed:
+    "Заявката е потвърдена. Ако получиш покана по имейл, настрой ключа си за достъп и влез от браузъра, в който си играл като гост, за да запазиш напредъка си.",
+  inviteConfirmInvalid:
+    "Тази връзка е изтекла или е невалидна. Заяви покана отново, за да получиш нова.",
+  inviteConfirmFailed: "Не успяхме да потвърдим заявката. Опитай отново.",
+  inviteConfirmRetry: "Опитай отново",
   inviteKeepPlaying: "Продължи да играеш",
   inviteAlreadyMember: "Вече си в профила си.",
   inviteUnavailable: "В момента не приемаме заявки за покани.",

@@ -294,8 +294,8 @@ export async function buildApp(
     void sweepExpiredCaptures(pool).catch((error: unknown) =>
       warn("capture sweep failed", error),
     );
-    void sweepExpiredInviteRequests(pool).catch(() =>
-      warn("invite request sweep failed"),
+    void sweepExpiredInviteRequests(pool).catch((error: unknown) =>
+      warn("invite request sweep failed", error),
     );
   }, RECONCILE_INTERVAL_MS);
   timer.unref();
@@ -319,10 +319,11 @@ export async function buildApp(
     ...inviteRequests,
     intakeEnabled:
       inviteRequests.intakeEnabled &&
+      inviteRequests.mailer !== undefined &&
       identityProviders.has(inviteRequests.provider),
   };
   registerSessionRoutes(app, pool, cell, identityProviders, configuredInvites);
-  registerInviteRequestRoutes(app, pool, configuredInvites);
+  registerInviteRequestRoutes(app, pool, configuredInvites, siteUrl);
   registerReplayRoutes(app, pool, cell);
   registerOfflineRoutes(app, pool, cell);
   registerIdentityRoutes(app, pool, identityProviders, { siteUrl, apiUrl });

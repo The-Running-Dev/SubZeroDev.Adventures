@@ -40,6 +40,9 @@ beforeEach(() => {
       if (url.endsWith("/api/invite-requests")) {
         return Response.json({ ok: true }, { status: 202 });
       }
+      if (url.endsWith("/api/invite-requests/confirm")) {
+        return Response.json({ ok: true });
+      }
       const fixture = url.split("/campaigns/")[1];
       if (fixture)
         return new Response(
@@ -219,13 +222,13 @@ describe("persistent application routing", () => {
     const email = await screen.findByRole("textbox", { name: "Email address" });
     await user.type(email, "guest@example.test");
     await user.click(screen.getByRole("button", { name: "Send request" }));
-    expect(await screen.findByText(/Request received/)).toBeVisible();
+    expect(await screen.findByText(/Check your email/)).toBeVisible();
     expect(fetchMock).toHaveBeenCalledWith(
       `${apiUrl}/api/invite-requests`,
       expect.objectContaining({
         credentials: "omit",
         method: "POST",
-        body: JSON.stringify({ email: "guest@example.test" }),
+        body: JSON.stringify({ email: "guest@example.test", locale: "en" }),
       }),
     );
 
@@ -233,6 +236,38 @@ describe("persistent application routing", () => {
     expect(
       await screen.findByRole("link", { name: /Load selected adventure/ }),
     ).toBeVisible();
+  });
+
+  it("confirms an invite request from the emailed link and clears the token", async () => {
+    const token = "A".repeat(43);
+    window.history.replaceState({}, "", `/request-invite/confirm#${token}`);
+    render(<App apiUrl={apiUrl} />);
+    expect(await screen.findByText(/Request confirmed/)).toBeVisible();
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      `${apiUrl}/api/invite-requests/confirm`,
+      expect.objectContaining({
+        credentials: "omit",
+        method: "POST",
+        body: JSON.stringify({ token }),
+      }),
+    );
+    expect(window.location.hash).toBe("");
+  });
+
+  it("explains an expired confirmation link", async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json(
+        { error: { operation: "invite_requests", code: "invalid_token" } },
+        { status: 400 },
+      ),
+    );
+    window.history.replaceState(
+      {},
+      "",
+      `/request-invite/confirm#${"B".repeat(43)}`,
+    );
+    render(<App apiUrl={apiUrl} />);
+    expect(await screen.findByText(/expired or isn't valid/)).toBeVisible();
   });
 
   it("shows the offline state without waiting for account data on the invite page", async () => {

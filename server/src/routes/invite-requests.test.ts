@@ -8,21 +8,33 @@ import {
   inviteClientAddress,
   sweepExpiredInviteRequests,
 } from "../invite-requests.js";
+import type { MailMessage } from "../mail/mailer.js";
 import { registerInviteRequestRoutes } from "./invite-requests.js";
 
 const intake = "/api/invite-requests";
+const confirmPath = "/api/invite-requests/confirm";
+const siteUrl = "https://adventures.example.test";
+const sent: MailMessage[] = [];
+let mailFails = false;
+const mailer = {
+  async send(message: MailMessage) {
+    if (mailFails) throw new Error("smtp refused");
+    sent.push(message);
+  },
+};
 const queue = "/api/admin/invite-requests";
 const owner = {
   provider: "members",
   subject: "invite-reviewer",
   intakeEnabled: true,
+  mailer,
 };
 const operationId = "r-0123456789abcdef01234567";
 
 async function makeApp(pool: Pool, config = owner) {
   const app = Fastify();
   await app.register(cookie);
-  registerInviteRequestRoutes(app, pool, config);
+  registerInviteRequestRoutes(app, pool, config, siteUrl);
   return app;
 }
 
@@ -89,6 +101,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
     const players: string[] = [];
 
     beforeEach(async () => {
+      sent.length = 0;
+      mailFails = false;
       await pool.query(
         "truncate invite_requests, invite_request_intake restart identity",
       );
@@ -125,8 +139,27 @@ describe.skipIf(!process.env.DATABASE_URL)(
       return { cookie: `sza_session=${token}` };
     }
 
-    function submit(email: unknown) {
-      return app.inject({ method: "POST", url: intake, payload: { email } });
+    function submit(email: unknown, remoteAddress?: string) {
+      return app.inject({
+        method: "POST",
+        url: intake,
+        payload: { email },
+        ...(remoteAddress && { remoteAddress }),
+      });
+    }
+
+    function tokenFrom(message: MailMessage | undefined) {
+      const link = /https:\/\/\S+/.exec(message?.text ?? "")?.[0] ?? "";
+      expect(link.startsWith(`${siteUrl}/request-invite/confirm#`)).toBe(true);
+      return new URL(link).hash.slice(1);
+    }
+
+    function confirmToken(token: unknown) {
+      return app.inject({
+        method: "POST",
+        url: confirmPath,
+        payload: { token },
+      });
     }
 
     it("normalizes concurrent dupes and never mints a guest for intake", async () => {
@@ -148,7 +181,90 @@ describe.skipIf(!process.env.DATABASE_URL)(
       );
       expect(
         (await pool.query("select email, status from invite_requests")).rows,
-      ).toEqual([{ email: "person@example.test", status: "pending" }]);
+      ).toEqual([{ email: "person@example.test", status: "unconfirmed" }]);
+      expect(sent.map(({ to }) => to)).toEqual(["person@example.test"]);
+    });
+
+    it("lists a request only after its emailed link confirms it", async () => {
+      expect((await submit("confirm@example.test")).statusCode).toBe(202);
+      const reviewer = await session(owner.subject, "admin");
+      const listed = async () =>
+        (
+          await app.inject({ method: "GET", url: queue, headers: reviewer })
+        ).json().requests;
+      expect(await listed()).toEqual([]);
+
+      const token = tokenFrom(sent[0]);
+      expect((await confirmToken("x".repeat(43))).statusCode).toBe(400);
+      expect((await confirmToken(42)).statusCode).toBe(400);
+      expect((await confirmToken(token)).statusCode).toBe(200);
+      // A second click on the same link still answers that it is confirmed.
+      expect((await confirmToken(token)).statusCode).toBe(200);
+      expect(await listed()).toMatchObject([
+        { email: "confirm@example.test", status: "pending", revision: 0 },
+      ]);
+    });
+
+    it("mails one link a day per address and renews it once it expires", async () => {
+      await submit("daily@example.test");
+      await submit("daily@example.test");
+      expect(sent).toHaveLength(1);
+      const first = tokenFrom(sent[0]);
+
+      await pool.query(
+        "update invite_requests set confirm_expires_at = now() - interval '1 second'",
+      );
+      expect((await confirmToken(first)).statusCode).toBe(400);
+      await submit("daily@example.test");
+      expect(sent).toHaveLength(2);
+      const second = tokenFrom(sent[1]);
+      expect(second).not.toBe(first);
+      expect((await confirmToken(second)).statusCode).toBe(200);
+
+      // A confirmed request is not mailed again while it is open.
+      await submit("daily@example.test");
+      expect(sent).toHaveLength(2);
+    });
+
+    it("answers 503 when the mail fails and lets an immediate retry mail again", async () => {
+      mailFails = true;
+      const failed = await submit("retry@example.test");
+      expect(failed.statusCode).toBe(503);
+      expect(failed.json()).toEqual({
+        error: { operation: "invite_requests", code: "intake_unavailable" },
+      });
+      mailFails = false;
+      expect((await submit("retry@example.test")).statusCode).toBe(202);
+      expect(sent.map(({ to }) => to)).toEqual(["retry@example.test"]);
+    });
+
+    it("counts IPv6 callers per /64 and IPv4 callers per address", async () => {
+      await submit("a@example.test", "2001:db8:1:2::1");
+      await submit("b@example.test", "2001:db8:1:2:ffff::9");
+      await submit("c@example.test", "2001:db8:1:3::1");
+      await submit("d@example.test", "::ffff:192.0.2.7");
+      expect(
+        (
+          await pool.query(
+            "select bucket, count from invite_request_intake where bucket <> 'total' order by bucket",
+          )
+        ).rows,
+      ).toEqual([
+        { bucket: "client:192.0.2.7", count: 1 },
+        { bucket: "client:2001:db8:1:2::/64", count: 2 },
+        { bucket: "client:2001:db8:1:3::/64", count: 1 },
+      ]);
+    });
+
+    it("deletes an unconfirmed request once its link expires", async () => {
+      await submit("stale@example.test");
+      await pool.query(
+        "update invite_requests set confirm_expires_at = now() - interval '1 second'",
+      );
+      await sweepExpiredInviteRequests(pool);
+      expect(
+        (await pool.query("select email from invite_requests")).rows,
+      ).toEqual([]);
     });
 
     it("lets a different caller submit after a single caller reaches its limit", async () => {
@@ -177,7 +293,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       );
       expect(renewed.rows).toHaveLength(1);
       expect(renewed.rows[0]).toMatchObject({
-        status: "pending",
+        status: "unconfirmed",
         platform_operation_id: null,
         revision: 0,
       });
@@ -195,7 +311,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         (await pool.query("select email from invite_requests")).rows,
       ).toEqual([]);
       await pool.query(
-        "insert into invite_requests (email, created_at, updated_at) values ('old@example.test', now() - interval '31 days', now() - interval '31 days')",
+        "insert into invite_requests (email, status, created_at, updated_at) values ('old@example.test', 'pending', now() - interval '31 days', now() - interval '31 days')",
       );
       await sweepExpiredInviteRequests(pool);
       expect(
@@ -215,6 +331,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
     it("lets only the configured owner reconcile the Platform operation", async () => {
       await submit("player@example.test");
+      expect((await confirmToken(tokenFrom(sent[0]))).statusCode).toBe(200);
       const reviewer = await session(owner.subject, "admin");
       const otherAdmin = await session("unrelated-administrator", "admin");
       const getQueue = (headers: { cookie: string }) =>
@@ -250,15 +367,23 @@ describe.skipIf(!process.env.DATABASE_URL)(
         200, 409,
       ]);
       expect((await review(reviewer, "accept", 1)).statusCode).toBe(409);
+      const mistyped = "r-ffffffffffffffffffffffff";
+      expect((await review(reviewer, "record", 1, mistyped)).statusCode).toBe(
+        200,
+      );
+      // A mistyped ID can be replaced until the email is marked accepted.
       expect(
-        (await review(reviewer, "record", 1, operationId)).statusCode,
+        (await review(reviewer, "record", 2, operationId)).statusCode,
       ).toBe(200);
-      expect((await review(reviewer, "accept", 2)).statusCode).toBe(200);
+      expect((await review(reviewer, "accept", 3)).statusCode).toBe(200);
+      expect((await review(reviewer, "record", 4, mistyped)).statusCode).toBe(
+        409,
+      );
       expect((await getQueue(reviewer)).json().requests).toMatchObject([
         {
           status: "mail_accepted",
           platformOperationId: operationId,
-          revision: 3,
+          revision: 4,
         },
       ]);
       await pool.query(

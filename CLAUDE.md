@@ -361,7 +361,7 @@ same committed file. `deploy/move-settings-to-ci.ps1` sets it all up once.
 Known cost: this repository now holds the Portainer, Cloudflare and R2 credentials, which `container.yml`'s
 D38 note kept in Infra alone. Anyone who can push to `main` and approve the gate can change production's
 DNS and stack. Today that is only the owner. The repository is public, so the settings file and the plan
-logs are too; secrets stay sensitive in the plan and `ci.sh` masks each stack secret.
+logs are too; secrets stay sensitive in the plan and the `tofu` action masks each stack secret.
 
 Rejected: a personal token for the GitHub provider (the owner declined it); reusing `subzerodev-releases` or
 the Infra dispatch App (their keys sit in other repositories' environments, which could then rewrite this

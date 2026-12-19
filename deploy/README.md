@@ -129,10 +129,10 @@ Changing the provider name or issuer strands existing members unless their ident
 Adventures can collect invitation requests for the existing Platform enrolment flow. Set
 `INVITE_REQUESTS_OWNER=members:<subject>` in the deployment var-file's `env` using the stated
 reviewer's linked Keycloak subject. The reviewer must also have the Adventures `admin` role.
-Leave `INVITE_REQUESTS_ENABLED=false` to deploy the migration and confirm that **Invite requests**
-is visible to the reviewer in the Adventures admin panel. Enable intake with
-`INVITE_REQUESTS_ENABLED=true` after the isolated pilot. Turning intake off leaves the queue
-available to the reviewer for outstanding requests. Intake requires a configured sign-in provider
+Leave `INVITE_REQUESTS_ENABLED=false` while verifying **Invite requests** is visible to the reviewer
+in the Adventures admin panel. The [invite rollout plan](../docs/invite-rollout.md) defines the
+remaining implementation, isolated pilot and production activation. Turning intake off leaves the
+queue available to the reviewer for outstanding requests. Intake requires a configured sign-in provider
 matching the reviewer's provider. Set `INVITE_REQUESTS_PROXY_CIDR` to the subnet of the private
 `adventures-edge-upstream` network from `docker network inspect adventures-edge-upstream`. The app
 uses forwarded caller addresses only from this network. Confirm the API route goes through the
@@ -154,8 +154,8 @@ that same ID as needed. Choose **Mark email accepted** when Platform confirms th
 accepted. **Close request** closes the Adventures record. An issued invitation is managed in Platform.
 
 Once the player enrols, they return to Adventures and sign in in the browser where they played
-as a guest to attach that progress. Verify this in a fresh browser profile with a disposable
-Keycloak instance, a test inbox and a campaign with a saved run. Also verify the confirmation email arrives and its link
-moves the request into the queue, the guest flow when intake is off and the queue's refusal for an Adventures admin other than the configured reviewer.
+as a guest to attach that progress. Use the [isolated pilot](../docs/invite-rollout.md#slice-2--prove-invite-to-play-through-both-clients)
+to verify both messages, review, enrolment and the original guest save before production activation.
+
 Requests expire after 30 days without a review update. The API allows eight valid submissions
 per caller and 600 across all callers per hour. Address counters are removed after the hour.

@@ -43,6 +43,7 @@ for (const path of [
   "/content",
   "/captures",
   "/start",
+  "/request-invite",
   "/play/foo",
   "/discussions/123",
   "/u/someone",

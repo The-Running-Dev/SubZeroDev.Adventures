@@ -16,9 +16,19 @@ const fixtures = import.meta.glob("../../public/campaigns/*.json", {
   import: "default",
 });
 let requests: string[];
+let account:
+  | typeof member
+  | {
+      playerId: null;
+      kind: "anonymous";
+      displayName: null;
+      signInProvider: string;
+      inviteRequestsEnabled: boolean;
+    };
 
 beforeEach(() => {
   requests = [];
+  account = member;
   window.history.replaceState({}, "", "/");
   localStorage.setItem("subzerodev.play.onboarding-seen.v1", "1");
   localStorage.setItem("subzerodev.play.theme.v1", "dos");
@@ -27,6 +37,9 @@ beforeEach(() => {
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       requests.push(url);
+      if (url.endsWith("/api/invite-requests")) {
+        return Response.json({ ok: true }, { status: 202 });
+      }
       const fixture = url.split("/campaigns/")[1];
       if (fixture)
         return new Response(
@@ -35,7 +48,7 @@ beforeEach(() => {
       const body = url.endsWith("/api/saves")
         ? { saves: [] }
         : url.endsWith("/api/me")
-          ? member
+          ? account
           : url.endsWith("/api/ranking")
             ? { entries: [], totalRanked: 0 }
             : url.endsWith("/api/progress")
@@ -186,6 +199,40 @@ describe("persistent application routing", () => {
     expect(
       screen.queryByRole("heading", { name: "Adventure library" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lets a guest request an invite from the library and return to play", async () => {
+    account = {
+      playerId: null,
+      kind: "anonymous",
+      displayName: null,
+      signInProvider: "members",
+      inviteRequestsEnabled: true,
+    };
+    const fetchMock = vi.mocked(fetch);
+    const user = userEvent.setup();
+    render(<App apiUrl={apiUrl} />);
+
+    await user.click(
+      await screen.findByRole("link", { name: "Request an invite" }),
+    );
+    const email = await screen.findByRole("textbox", { name: "Email address" });
+    await user.type(email, "guest@example.test");
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+    expect(await screen.findByText(/Request received/)).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${apiUrl}/api/invite-requests`,
+      expect.objectContaining({
+        credentials: "omit",
+        method: "POST",
+        body: JSON.stringify({ email: "guest@example.test" }),
+      }),
+    );
+
+    await user.click(screen.getByRole("link", { name: "Keep playing" }));
+    expect(
+      await screen.findByRole("link", { name: /Load selected adventure/ }),
+    ).toBeVisible();
   });
 
   it("keeps navigation available when the catalog fails", async () => {

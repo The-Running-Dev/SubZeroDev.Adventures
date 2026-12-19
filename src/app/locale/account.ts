@@ -5,6 +5,20 @@ export const accountEn = {
   signOut: "Sign out",
   guestNote: "Progress lives only in this browser until you sign in.",
   signIn: "Sign In",
+  requestInvite: "Request an invite",
+  inviteIntro:
+    "An account keeps your progress across devices. If your request is approved, we'll email you a link to set up a passkey.",
+  inviteEmail: "Email address",
+  inviteSubmit: "Send request",
+  inviteSending: "Sending request…",
+  inviteReceived:
+    "Request received. You can keep playing as a guest. If your invitation arrives, set up your passkey and come back to this browser to sign in and keep your progress.",
+  inviteKeepPlaying: "Keep playing",
+  inviteAlreadyMember: "You're already signed in.",
+  inviteUnavailable: "Invite requests are currently closed.",
+  inviteInvalidEmail: "Enter a valid email address.",
+  inviteRateLimited: "Too many requests right now. Try again later.",
+  inviteFailed: "Couldn't submit your request. Try again.",
   transfer: "Transfer progress",
   transferIntro:
     "Playing on a second device without signing in? A code moves this browser's progress there, or the reverse.",
@@ -37,6 +51,20 @@ export const accountBg = {
   guestNote:
     "Достъпът до напредъка зависи от този браузър, докато не влезеш в профила си.",
   signIn: "Вход",
+  requestInvite: "Заяви покана",
+  inviteIntro:
+    "Профилът пази напредъка ти на различни устройства. Ако одобрим заявката ти, ще ти изпратим връзка за настройване на ключ за достъп.",
+  inviteEmail: "Имейл адрес",
+  inviteSubmit: "Изпрати заявката",
+  inviteSending: "Изпращане на заявката…",
+  inviteReceived:
+    "Получихме заявката ти. Можеш да продължиш да играеш като гост. Ако получиш покана по имейл, настрой ключа си за достъп и влез от този браузър, за да запазиш напредъка си.",
+  inviteKeepPlaying: "Продължи да играеш",
+  inviteAlreadyMember: "Вече си в профила си.",
+  inviteUnavailable: "В момента не приемаме заявки за покани.",
+  inviteInvalidEmail: "Въведи валиден имейл адрес.",
+  inviteRateLimited: "В момента има твърде много заявки. Опитай пак по-късно.",
+  inviteFailed: "Не успяхме да изпратим заявката. Опитай отново.",
   transfer: "Прехвърли напредъка",
   transferIntro:
     "Играеш на второ устройство без вход? С код можеш да прехвърлиш напредъка от този браузър към него или обратно.",

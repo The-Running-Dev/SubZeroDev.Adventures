@@ -5,11 +5,13 @@ import {
   parseBackupRetentionDays,
   parseCaptureRetentionDays,
   parseContentRefreshSecret,
+  parseInviteRequestsConfig,
   parseSessionCacheLimit,
 } from "./deployment.js";
 import { loadDiscussionForum } from "./discussions/registry.js";
 import { migrateOnStart } from "./migrate-on-start.js";
 import { sweepExpiredCaptures, sweepExpiredSessions } from "./maintenance.js";
+import { sweepExpiredInviteRequests } from "./invite-requests.js";
 
 const port = Number(process.env.PORT ?? 8787);
 const siteUrl = process.env.SITE_URL ?? "http://localhost:5173";
@@ -49,6 +51,20 @@ const contentRefreshSecret = parseContentRefreshSecret(
 // The external deletion ledger, a database a restore of DATABASE_URL does not roll back
 // (`content/ledger.ts`). Unset serves core content only.
 const ledgerDatabaseUrl = process.env.LEDGER_DATABASE_URL;
+const inviteRequests = parseInviteRequestsConfig(
+  process.env.INVITE_REQUESTS_OWNER,
+  process.env.INVITE_REQUESTS_ENABLED,
+  process.env.INVITE_REQUESTS_PROXY_CIDR,
+);
+if (
+  process.env.NODE_ENV === "production" &&
+  inviteRequests?.intakeEnabled &&
+  !inviteRequests.trustedProxy
+) {
+  throw new Error(
+    "INVITE_REQUESTS_PROXY_CIDR is required when production invite intake is enabled",
+  );
+}
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
@@ -68,6 +84,7 @@ if (process.env.MIGRATE_ON_START === "true") {
   console.log(`maintenance: swept ${swept} expired auth session(s)`);
   const captures = await sweepExpiredCaptures(pool);
   console.log(`maintenance: swept ${captures} expired session capture(s)`);
+  await sweepExpiredInviteRequests(pool);
 }
 
 // Reads DISCUSSIONS_REPO/DISCUSSIONS_TOKEN/DISCUSSIONS_CATEGORY -- unset (any of the
@@ -89,6 +106,7 @@ const app = await buildApp(
     captureRetentionDays,
     ledgerDatabaseUrl,
     contentRefreshSecret,
+    inviteRequests,
   }),
 );
 

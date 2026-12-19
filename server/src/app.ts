@@ -39,6 +39,11 @@ import {
 } from "./captures/store.js";
 import { sweepExpiredCaptures } from "./maintenance.js";
 import {
+  sweepExpiredInviteRequests,
+  type InviteRequestsConfig,
+} from "./invite-requests.js";
+import { registerInviteRequestRoutes } from "./routes/invite-requests.js";
+import {
   backfillDependencies,
   deleteSource,
   reconcileDeletions,
@@ -103,6 +108,7 @@ export interface AppConfig {
    *  (`routes/content-refresh.ts`, issue #21), fed from `CONTENT_REFRESH_SECRET` by `index.ts`
    *  through `deployment.ts`. Undefined leaves the route answering `503 not_configured`. */
   readonly contentRefreshSecret?: string;
+  readonly inviteRequests?: InviteRequestsConfig;
 }
 
 /**
@@ -149,6 +155,7 @@ export async function buildApp(
     backupRetentionDays,
     captureRetentionDays = DEFAULT_CAPTURE_RETENTION_DAYS,
     contentRefreshSecret,
+    inviteRequests,
   }: AppConfig,
 ): Promise<FastifyInstance> {
   const app = Fastify({
@@ -287,6 +294,9 @@ export async function buildApp(
     void sweepExpiredCaptures(pool).catch((error: unknown) =>
       warn("capture sweep failed", error),
     );
+    void sweepExpiredInviteRequests(pool).catch(() =>
+      warn("invite request sweep failed"),
+    );
   }, RECONCILE_INTERVAL_MS);
   timer.unref();
   app.addHook("onClose", async () => {
@@ -305,7 +315,14 @@ export async function buildApp(
 
   registerHealthRoute(app, pool, cell);
   const identityProviders = await loadIdentityProviders();
-  registerSessionRoutes(app, pool, cell, identityProviders);
+  const configuredInvites = inviteRequests && {
+    ...inviteRequests,
+    intakeEnabled:
+      inviteRequests.intakeEnabled &&
+      identityProviders.has(inviteRequests.provider),
+  };
+  registerSessionRoutes(app, pool, cell, identityProviders, configuredInvites);
+  registerInviteRequestRoutes(app, pool, configuredInvites);
   registerReplayRoutes(app, pool, cell);
   registerOfflineRoutes(app, pool, cell);
   registerIdentityRoutes(app, pool, identityProviders, { siteUrl, apiUrl });

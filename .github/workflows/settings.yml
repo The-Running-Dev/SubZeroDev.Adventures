@@ -1,0 +1,113 @@
+name: Settings
+
+# Applies deploy/ (OpenTofu): the Portainer stack's settings and secrets, the Cloudflare tunnel and DNS, and
+# the GitHub `production` environment. Code deploys stay in container.yml; this is for everything else.
+#
+# Plan runs on every push to main that touches what deploy/ reads, and on demand. Apply runs that same saved
+# plan, and only after a reviewer approves the `infrastructure-approval` environment. Nothing here runs on a
+# pull request or another branch: the credentials are `infrastructure` environment secrets, and that
+# environment admits only main. deploy/README.md, "Settings changes from CI", lists them.
+#
+# The repository is public, so these logs and the plan summary are too. The plan hides sensitive values, and
+# deploy/ci.sh masks each value inside STACK_SECRETS. deploy/tofu.ps1 stays as the local fallback.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/*.tf
+      - deploy/.terraform.lock.hcl
+      - deploy/production.tfvars.json
+      - deploy/ci.sh
+      - .github/workflows/settings.yml
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, never cancelled: an apply stopped halfway leaves the state lock behind.
+concurrency:
+  group: settings-production
+  cancel-in-progress: false
+
+env:
+  TOFU_VERSION: 1.13.12
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: infrastructure
+    permissions:
+      contents: read
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - name: Plan
+        id: plan
+        run: deploy/ci.sh plan
+        env: &credentials
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          STATE_PASSPHRASE: ${{ secrets.STATE_PASSPHRASE }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DISPATCH_APP_CLIENT_ID: ${{ secrets.DISPATCH_APP_CLIENT_ID }}
+          DISPATCH_APP_PRIVATE_KEY: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          TOFU_GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+          STACK_SECRETS: ${{ secrets.STACK_SECRETS }}
+      # Encrypted with the state passphrase (main.tf's `encryption` block): unreadable without it.
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.changes == 'true'
+        with:
+          name: settings-plan
+          path: deploy/settings.tfplan
+          retention-days: 1
+          if-no-files-found: error
+
+  approve:
+    name: Approve
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    # Holds no secrets; it exists for its required reviewer. Read the plan in the run summary, then approve.
+    environment: infrastructure-approval
+    permissions: {}
+    steps:
+      - run: echo "Plan approved."
+
+  apply:
+    name: Apply
+    needs: [plan, approve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: infrastructure
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: settings-plan
+          path: deploy
+      # Applies exactly what was approved. If the state moved since the plan, tofu refuses it as stale; run
+      # the workflow again for a fresh plan.
+      - name: Apply
+        run: deploy/ci.sh apply
+        env: *credentials

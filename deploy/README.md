@@ -4,8 +4,70 @@ Manages the production Adventures stack on the VPS through `modules/app` of SubZ
 the Portainer Git stack (stack 26, project `subzerodev-adventures`), the Cloudflare tunnel route and DNS
 record for `adventures-api.subzerodev.com`, and the GitHub `production` environment (`INFRA_DISPATCH_APP_CLIENT_ID` and `INFRA_DISPATCH_APP_KEY`).
 
-Run everything through `./deploy/tofu.ps1`; it loads credentials from your User-scope environment and the
-stack's values from a private var-file outside the repository.
+Settings changes run in CI: edit `deploy/`, merge to `main`, and approve the plan in the **Settings**
+workflow (see "Settings changes from CI" below). `./deploy/tofu.ps1` stays as the local fallback; it loads
+credentials from your User-scope environment and the stack's secrets from a private var-file outside the
+repository.
+
+## Settings changes from CI
+
+`.github/workflows/settings.yml` runs `deploy/ci.sh`. A push to `main` that touches `deploy/*.tf`, the lock
+file or `deploy/production.tfvars.json` (or a manual run) plans. If the plan has changes, the run waits on
+the `infrastructure-approval` environment: read the plan in the run summary, approve, and the `apply` job
+applies that saved plan and nothing else. A plan made stale by another apply is refused; run the workflow
+again. Pull requests and other branches never plan, because the credentials are only reachable from `main`.
+
+- A plain setting (anything in the stack's `env`) is a line in `deploy/production.tfvars.json`, changed
+  through a pull request. **The repository is public, so that file is too.** Never put a secret there.
+- A secret (the stack's `secrets`: `DB_PASSWORD`, `OIDC_CLIENT_SECRET`, `MAIL_SMTP_PASSWORD` ...) lives in
+  the `STACK_SECRETS` secret as one JSON object. Change it in your var-file and re-run
+  `./deploy/move-settings-to-ci.ps1 -Apply`, then run the workflow by hand: a secret change has no commit
+  to trigger it.
+- The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and `ci.sh` masks
+  each value inside `STACK_SECRETS`.
+
+### Environments and secrets
+
+| Environment               | Admits    | Reviewer | Holds                                        |
+| ------------------------- | --------- | -------- | -------------------------------------------- |
+| `infrastructure`          | `main`    | none     | the secrets below                            |
+| `infrastructure-approval` | `main`    | you      | nothing; it is the approval gate             |
+| `production`              | unchanged | none     | written by OpenTofu; used by `container.yml` |
+
+`production` gets no reviewer, because `container.yml`'s code deploys run in it.
+
+| `infrastructure` secret    | Local source (`tofu.ps1`)                                     |
+| -------------------------- | ------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                                        |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                                               |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                                            |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                                        |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                                     |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                                    |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                                  |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`                              |
+| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`                               |
+| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names                        |
+| `TOFU_GITHUB_TOKEN`        | `TOFU_GITHUB_TOKEN` (locally `tofu.ps1` uses `gh auth token`) |
+| `STACK_SECRETS`            | the var-file's `secrets` object                               |
+
+`TOFU_GITHUB_TOKEN` replaces the `gh auth token` a local run uses. It must write this repository's
+environments, secrets and variables, write an environment variable on `AbsoluteZeroDev/SubZeroDev.Infra`,
+and read that repository, which holds `modules/app`. Those are two owners, so a fine-grained token cannot
+cover both: use a classic token with the `repo` scope, and the organization must allow classic tokens.
+
+### Moving over (once)
+
+1. Create `TOFU_GITHUB_TOKEN` as above and save it as a User environment variable.
+2. `./deploy/move-settings-to-ci.ps1` writes `deploy/production.tfvars.json` from your var-file's `env` and
+   changes nothing on GitHub. Read the file: it will be public.
+3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above. Values
+   go to `gh secret set` on standard input and are never printed.
+4. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
+   no changes.
+
+The OpenTofu version is `TOFU_VERSION` in the workflow. A local run with an older `tofu` may refuse state
+that CI wrote, so keep yours at least that version.
 
 ## First adoption
 

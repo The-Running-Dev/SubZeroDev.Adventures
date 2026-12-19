@@ -22,6 +22,7 @@ import {
   parseBackupRetentionDays,
   parseCaptureRetentionDays,
   parseContentRefreshSecret,
+  parseInviteRequestsConfig,
   parseSessionCacheLimit,
 } from "./deployment.js";
 import { DEFAULT_CAPTURE_RETENTION_DAYS } from "./captures/store.js";
@@ -29,6 +30,27 @@ import { DEFAULT_CAPTURE_RETENTION_DAYS } from "./captures/store.js";
 // `createMultiSourceCampaignSource` only stores the pool for a later query; nothing in
 // `deploymentConfig` touches it, and asserting on the config must not need a database.
 const noPool = {} as Pool;
+
+describe("invite requests configuration", () => {
+  it("allows an owner to manage the queue before public intake is enabled", () => {
+    expect(parseInviteRequestsConfig(undefined, undefined)).toBeUndefined();
+    expect(
+      parseInviteRequestsConfig("members:reviewer", "false"),
+    ).toMatchObject({
+      provider: "members",
+      subject: "reviewer",
+      intakeEnabled: false,
+    });
+  });
+  it("rejects incomplete owner identity and invalid forwarding configuration", () => {
+    expect(() => parseInviteRequestsConfig(undefined, "true")).toThrow(
+      "INVITE_REQUESTS_OWNER",
+    );
+    expect(() =>
+      parseInviteRequestsConfig("members:reviewer", "true", "0.0.0.0/0"),
+    ).toThrow("INVITE_REQUESTS_PROXY_CIDR");
+  });
+});
 
 describe("deploymentConfig", () => {
   it("passes a bootstrap source, so unbuildable published content cannot brick the boot", () => {

@@ -141,6 +141,9 @@ x-adventures-api-common: &adventures-api-common
     # DISCUSSIONS_* trio: unset answers 503 not_configured, not a startup precondition; set
     # shorter than 32 characters fails the start. See .env.example.
     CONTENT_REFRESH_SECRET: "${CONTENT_REFRESH_SECRET:-}"
+    INVITE_REQUESTS_OWNER: "${INVITE_REQUESTS_OWNER:-}"
+    INVITE_REQUESTS_ENABLED: "${INVITE_REQUESTS_ENABLED:-false}"
+    INVITE_REQUESTS_PROXY_CIDR: "${INVITE_REQUESTS_PROXY_CIDR:-}"
 
 services:
   frontend:

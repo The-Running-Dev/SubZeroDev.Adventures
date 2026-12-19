@@ -9,6 +9,10 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import {
+  canManageInviteRequests,
+  type InviteRequestsConfig,
+} from "../invite-requests.js";
+import {
   SessionStoreError,
   type ActionParams,
 } from "@the-running-dev/game-engine";
@@ -63,6 +67,7 @@ export function registerSessionRoutes(
   pool: Pool,
   cell: ContentCell,
   identityProviders: ReadonlyMap<string, IdentityProvider>,
+  inviteRequests?: InviteRequestsConfig,
 ): void {
   const auth = requirePrincipal(pool);
   // Read-only: resolves an existing session but never mints a guest row, so a bare GET
@@ -195,18 +200,17 @@ export function registerSessionRoutes(
 
   app.get("/api/me", { preHandler: resolve }, async (request) => {
     const principal = request.principalOrNull;
-    if (!principal)
-      return {
-        playerId: null,
-        kind: "anonymous",
-        displayName: null,
-        signInProvider,
-      };
+    const managesInvites =
+      inviteRequests && principal
+        ? await canManageInviteRequests(pool, inviteRequests, principal)
+        : false;
     return {
-      playerId: principal.playerId,
-      kind: principal.kind,
-      displayName: principal.displayName,
+      playerId: principal?.playerId ?? null,
+      kind: principal?.kind ?? "anonymous",
+      displayName: principal?.displayName ?? null,
       signInProvider,
+      ...(inviteRequests?.intakeEnabled && { inviteRequestsEnabled: true }),
+      ...(managesInvites && { canManageInviteRequests: true }),
     };
   });
 

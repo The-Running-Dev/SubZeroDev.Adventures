@@ -880,6 +880,13 @@ function PlayAppReady({
                   sessionId={state.sessionId}
                 />
               )}
+              {isOnboarding &&
+                identity.kind !== "member" &&
+                identity.inviteRequestsEnabled && (
+                  <Link className="cabinet-button quiet" to="/request-invite">
+                    {t("account:requestInvite")}
+                  </Link>
+                )}
               <button className="cabinet-button quiet" onClick={returnToShelf}>
                 {t(isOnboarding ? "skip" : "quit")}
               </button>

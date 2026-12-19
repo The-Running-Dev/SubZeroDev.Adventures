@@ -200,6 +200,7 @@ export const resources = {
     },
     titles: {
       library: "Library",
+      requestInvite: "Request an invite",
       offline: "Offline adventures",
       play: "Play",
       ranking: "Standings",
@@ -402,6 +403,7 @@ export const resources = {
       language: "Език",
     },
     titles: {
+      requestInvite: "Заяви покана",
       library: "Библиотека",
       offline: "Приключения без интернет",
       play: "Играй",

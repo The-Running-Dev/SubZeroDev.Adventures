@@ -138,6 +138,14 @@ matching the reviewer's provider. Set `INVITE_REQUESTS_PROXY_CIDR` to the subnet
 uses forwarded caller addresses only from this network. Confirm the API route goes through the
 Platform edge before enabling intake.
 
+Intake emails the requester a confirmation link first, and a request reaches the queue only once
+that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start
+without it. Put `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SECURE`, `MAIL_SMTP_USER` and
+`MAIL_FROM` in the var-file's `env`, and `MAIL_SMTP_PASSWORD` in its secrets. Platform's identity
+provider already sends through Resend over SMTP from the verified `subzerodev.com` domain; give
+Adventures its own sending key there rather than reusing Keycloak's. A link works for 24 hours, an
+unconfirmed request is deleted after that, and one address gets at most one link a day.
+
 For an approved request, choose **Start review** before issuing the invitation. In a Platform
 identity-provider admin session, run the existing `npm run cli -- invite USERNAME --email ADDRESS
 --state DIR` from Platform's `workloads/identity-provider`. Record the CLI operation ID in the
@@ -147,7 +155,7 @@ accepted. **Close request** closes the Adventures record. An issued invitation i
 
 Once the player enrols, they return to Adventures and sign in in the browser where they played
 as a guest to attach that progress. Verify this in a fresh browser profile with a disposable
-Keycloak instance, a test inbox and a campaign with a saved run. Also verify the guest flow when
-intake is off and the queue's refusal for an Adventures admin other than the configured reviewer.
+Keycloak instance, a test inbox and a campaign with a saved run. Also verify the confirmation email arrives and its link
+moves the request into the queue, the guest flow when intake is off and the queue's refusal for an Adventures admin other than the configured reviewer.
 Requests expire after 30 days without a review update. The API allows eight valid submissions
 per caller and 600 across all callers per hour. Address counters are removed after the hour.

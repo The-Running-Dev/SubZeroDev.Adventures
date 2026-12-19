@@ -16,6 +16,9 @@ const OfflinePage = lazy(() => import("../offline/OfflinePage"));
 const InviteRequestPage = lazy(
   () => import("../features/invites/InviteRequestPage"),
 );
+const ConfirmInvitePage = lazy(
+  () => import("../features/invites/ConfirmInvitePage"),
+);
 const Library = lazy(() => import("../features/library/Library"));
 const PlayApp = lazy(() => import("../play/PlayApp"));
 const Ranking = lazy(() =>
@@ -111,6 +114,7 @@ export function AppRoutes() {
         <Route path="captures" element={<MyCaptures apiUrl={apiUrl} />} />
         <Route path="start" element={<StartPage apiUrl={apiUrl} />} />
         <Route path="request-invite" element={<InviteRequestPage />} />
+        <Route path="request-invite/confirm" element={<ConfirmInvitePage />} />
         <Route path="discussions" element={<Discussions apiUrl={apiUrl} />} />
         <Route path="discussions/:threadId" element={<ThreadRoute />} />
         <Route path="u/:slug" element={<ProfileRoute />} />

@@ -12,6 +12,7 @@ import { loadDiscussionForum } from "./discussions/registry.js";
 import { migrateOnStart } from "./migrate-on-start.js";
 import { sweepExpiredCaptures, sweepExpiredSessions } from "./maintenance.js";
 import { sweepExpiredInviteRequests } from "./invite-requests.js";
+import { loadMailer } from "./mail/registry.js";
 
 const port = Number(process.env.PORT ?? 8787);
 const siteUrl = process.env.SITE_URL ?? "http://localhost:5173";
@@ -51,11 +52,23 @@ const contentRefreshSecret = parseContentRefreshSecret(
 // The external deletion ledger, a database a restore of DATABASE_URL does not roll back
 // (`content/ledger.ts`). Unset serves core content only.
 const ledgerDatabaseUrl = process.env.LEDGER_DATABASE_URL;
-const inviteRequests = parseInviteRequestsConfig(
+const parsedInviteRequests = parseInviteRequestsConfig(
   process.env.INVITE_REQUESTS_OWNER,
   process.env.INVITE_REQUESTS_ENABLED,
   process.env.INVITE_REQUESTS_PROXY_CIDR,
 );
+// MAIL_* (mail/registry.ts). Intake mails a confirmation link before a request reaches
+// the queue, so enabled intake without mail fails the start rather than turning itself off.
+const mailer = loadMailer();
+if (parsedInviteRequests?.intakeEnabled && !mailer) {
+  throw new Error(
+    "MAIL_SMTP_HOST and MAIL_FROM are required when invite intake is enabled",
+  );
+}
+const inviteRequests = parsedInviteRequests && {
+  ...parsedInviteRequests,
+  mailer,
+};
 if (
   process.env.NODE_ENV === "production" &&
   inviteRequests?.intakeEnabled &&

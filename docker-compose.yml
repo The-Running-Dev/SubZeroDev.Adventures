@@ -144,6 +144,13 @@ x-adventures-api-common: &adventures-api-common
     INVITE_REQUESTS_OWNER: "${INVITE_REQUESTS_OWNER:-}"
     INVITE_REQUESTS_ENABLED: "${INVITE_REQUESTS_ENABLED:-false}"
     INVITE_REQUESTS_PROXY_CIDR: "${INVITE_REQUESTS_PROXY_CIDR:-}"
+    # Outbound mail for invite-request confirmation links (server/src/mail/registry.ts).
+    MAIL_SMTP_HOST: "${MAIL_SMTP_HOST:-}"
+    MAIL_SMTP_PORT: "${MAIL_SMTP_PORT:-}"
+    MAIL_SMTP_SECURE: "${MAIL_SMTP_SECURE:-}"
+    MAIL_SMTP_USER: "${MAIL_SMTP_USER:-}"
+    MAIL_SMTP_PASSWORD: "${MAIL_SMTP_PASSWORD:-}"
+    MAIL_FROM: "${MAIL_FROM:-}"
 
 services:
   frontend:

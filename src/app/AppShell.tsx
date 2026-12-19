@@ -35,13 +35,15 @@ export function AppShell() {
                     ? "start"
                     : path === "/request-invite"
                       ? "requestInvite"
-                      : path === "/discussions"
-                        ? "discussions"
-                        : path.startsWith("/discussions/")
-                          ? "thread"
-                          : path.startsWith("/u/")
-                            ? "publicProfile"
-                            : "missing";
+                      : path === "/request-invite/confirm"
+                        ? "confirmInvite"
+                        : path === "/discussions"
+                          ? "discussions"
+                          : path.startsWith("/discussions/")
+                            ? "thread"
+                            : path.startsWith("/u/")
+                              ? "publicProfile"
+                              : "missing";
     document.title = `${t(key)} · SubZeroDev Adventures`;
   }, [location.pathname, t]);
   const { theme, changeTheme } = useTheme();

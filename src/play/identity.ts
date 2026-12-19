@@ -27,6 +27,8 @@ export interface Identity {
    *  server rather than assumed here, so a deployment's `OIDC_PROVIDER_NAME` can never
    *  disagree with the URL a player is sent to -- issue #16. */
   readonly signInProvider: string | null;
+  readonly inviteRequestsEnabled?: boolean;
+  readonly canManageInviteRequests?: boolean;
 }
 
 export interface CampaignProgress {

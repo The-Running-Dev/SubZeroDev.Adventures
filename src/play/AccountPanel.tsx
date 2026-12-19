@@ -189,6 +189,15 @@ export function AccountPanel({
             ) : (
               <>
                 <p className="account-note">{t("guestNote")}</p>
+                {identity.inviteRequestsEnabled && (
+                  <Link
+                    className="cabinet-button"
+                    to="/request-invite"
+                    onClick={() => setOpen(false)}
+                  >
+                    {t("requestInvite")}
+                  </Link>
+                )}
                 {identity.signInProvider && (
                   <a
                     className="cabinet-button primary"

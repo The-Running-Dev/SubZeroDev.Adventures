@@ -123,3 +123,39 @@ var-file; it is never printed. The realm's client must list
 
 Changing the provider name or issuer strands existing members unless their identities move with it: see
 "Moving a member to another identity" in `CLAUDE.md`.
+
+### Adventures invite requests
+
+Adventures can collect invitation requests for the existing Platform enrolment flow. Set
+`INVITE_REQUESTS_OWNER=members:<subject>` in the deployment var-file's `env` using the stated
+reviewer's linked Keycloak subject. The reviewer must also have the Adventures `admin` role.
+Leave `INVITE_REQUESTS_ENABLED=false` to deploy the migration and confirm that **Invite requests**
+is visible to the reviewer in the Adventures admin panel. Enable intake with
+`INVITE_REQUESTS_ENABLED=true` after the isolated pilot. Turning intake off leaves the queue
+available to the reviewer for outstanding requests. Intake requires a configured sign-in provider
+matching the reviewer's provider. Set `INVITE_REQUESTS_PROXY_CIDR` to the subnet of the private
+`adventures-edge-upstream` network from `docker network inspect adventures-edge-upstream`. The app
+uses forwarded caller addresses only from this network. Confirm the API route goes through the
+Platform edge before enabling intake.
+
+Intake emails the requester a confirmation link first, and a request reaches the queue only once
+that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start
+without it. Put `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SECURE`, `MAIL_SMTP_USER` and
+`MAIL_FROM` in the var-file's `env`, and `MAIL_SMTP_PASSWORD` in its secrets. Platform's identity
+provider already sends through Resend over SMTP from the verified `subzerodev.com` domain; give
+Adventures its own sending key there rather than reusing Keycloak's. A link works for 24 hours, an
+unconfirmed request is deleted after that, and one address gets at most one link a day.
+
+For an approved request, choose **Start review** before issuing the invitation. In a Platform
+identity-provider admin session, run the existing `npm run cli -- invite USERNAME --email ADDRESS
+--state DIR` from Platform's `workloads/identity-provider`. Record the CLI operation ID in the
+queue, including when sending is uncertain. Use Platform's `status`, `resume`, or `resend` on
+that same ID as needed. Choose **Mark email accepted** when Platform confirms the mail request was
+accepted. **Close request** closes the Adventures record. An issued invitation is managed in Platform.
+
+Once the player enrols, they return to Adventures and sign in in the browser where they played
+as a guest to attach that progress. Verify this in a fresh browser profile with a disposable
+Keycloak instance, a test inbox and a campaign with a saved run. Also verify the confirmation email arrives and its link
+moves the request into the queue, the guest flow when intake is off and the queue's refusal for an Adventures admin other than the configured reviewer.
+Requests expire after 30 days without a review update. The API allows eight valid submissions
+per caller and 600 across all callers per hour. Address counters are removed after the hour.

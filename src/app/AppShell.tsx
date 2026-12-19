@@ -33,13 +33,17 @@ export function AppShell() {
                   ? "captures"
                   : path === "/start"
                     ? "start"
-                    : path === "/discussions"
-                      ? "discussions"
-                      : path.startsWith("/discussions/")
-                        ? "thread"
-                        : path.startsWith("/u/")
-                          ? "publicProfile"
-                          : "missing";
+                    : path === "/request-invite"
+                      ? "requestInvite"
+                      : path === "/request-invite/confirm"
+                        ? "confirmInvite"
+                        : path === "/discussions"
+                          ? "discussions"
+                          : path.startsWith("/discussions/")
+                            ? "thread"
+                            : path.startsWith("/u/")
+                              ? "publicProfile"
+                              : "missing";
     document.title = `${t(key)} · SubZeroDev Adventures`;
   }, [location.pathname, t]);
   const { theme, changeTheme } = useTheme();

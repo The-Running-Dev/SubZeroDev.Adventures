@@ -167,6 +167,12 @@ export default function Library() {
             </select>
           </label>
           <div className="library-toolbar-links">
+            {account.identity.kind !== "member" &&
+              account.identity.inviteRequestsEnabled && (
+                <Link className="cabinet-button quiet" to="/request-invite">
+                  {t("account:requestInvite")}
+                </Link>
+              )}
             <Link className="cabinet-button quiet" to="/start">
               {t("gettingStarted")}
             </Link>

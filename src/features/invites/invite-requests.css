@@ -1,0 +1,11 @@
+.invite-request .invite-form {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-block-end: 1rem;
+}
+
+.invite-form input {
+  width: min(100%, 28rem);
+  font: inherit;
+}

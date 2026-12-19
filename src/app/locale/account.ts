@@ -5,6 +5,28 @@ export const accountEn = {
   signOut: "Sign out",
   guestNote: "Progress lives only in this browser until you sign in.",
   signIn: "Sign In",
+  requestInvite: "Request an invite",
+  inviteIntro:
+    "An account keeps your progress across devices. If your request is approved, we'll email you a link to set up a passkey.",
+  inviteEmail: "Email address",
+  inviteSubmit: "Send request",
+  inviteSending: "Sending request…",
+  inviteReceived:
+    "Check your email. Open the link we sent within 24 hours to confirm your request. You can keep playing as a guest meanwhile.",
+  confirmInvite: "Confirm your invite request",
+  inviteConfirming: "Confirming your request…",
+  inviteConfirmed:
+    "Request confirmed. If your invitation arrives, set up your passkey and come back to the browser where you played as a guest to sign in and keep your progress.",
+  inviteConfirmInvalid:
+    "This link has expired or isn't valid. Request an invite again to get a new one.",
+  inviteConfirmFailed: "Couldn't confirm your request. Try again.",
+  inviteConfirmRetry: "Try again",
+  inviteKeepPlaying: "Keep playing",
+  inviteAlreadyMember: "You're already signed in.",
+  inviteUnavailable: "Invite requests are currently closed.",
+  inviteInvalidEmail: "Enter a valid email address.",
+  inviteRateLimited: "Too many requests right now. Try again later.",
+  inviteFailed: "Couldn't submit your request. Try again.",
   transfer: "Transfer progress",
   transferIntro:
     "Playing on a second device without signing in? A code moves this browser's progress there, or the reverse.",
@@ -37,6 +59,28 @@ export const accountBg = {
   guestNote:
     "Достъпът до напредъка зависи от този браузър, докато не влезеш в профила си.",
   signIn: "Вход",
+  requestInvite: "Заяви покана",
+  inviteIntro:
+    "Профилът пази напредъка ти на различни устройства. Ако одобрим заявката ти, ще ти изпратим връзка за настройване на ключ за достъп.",
+  inviteEmail: "Имейл адрес",
+  inviteSubmit: "Изпрати заявката",
+  inviteSending: "Изпращане на заявката…",
+  inviteReceived:
+    "Провери имейла си. Отвори връзката, която ти изпратихме, в рамките на 24 часа, за да потвърдиш заявката. Междувременно можеш да продължиш да играеш като гост.",
+  confirmInvite: "Потвърди заявката за покана",
+  inviteConfirming: "Потвърждаваме заявката ти…",
+  inviteConfirmed:
+    "Заявката е потвърдена. Ако получиш покана по имейл, настрой ключа си за достъп и влез от браузъра, в който си играл като гост, за да запазиш напредъка си.",
+  inviteConfirmInvalid:
+    "Тази връзка е изтекла или е невалидна. Заяви покана отново, за да получиш нова.",
+  inviteConfirmFailed: "Не успяхме да потвърдим заявката. Опитай отново.",
+  inviteConfirmRetry: "Опитай отново",
+  inviteKeepPlaying: "Продължи да играеш",
+  inviteAlreadyMember: "Вече си в профила си.",
+  inviteUnavailable: "В момента не приемаме заявки за покани.",
+  inviteInvalidEmail: "Въведи валиден имейл адрес.",
+  inviteRateLimited: "В момента има твърде много заявки. Опитай пак по-късно.",
+  inviteFailed: "Не успяхме да изпратим заявката. Опитай отново.",
   transfer: "Прехвърли напредъка",
   transferIntro:
     "Играеш на второ устройство без вход? С код можеш да прехвърлиш напредъка от този браузър към него или обратно.",

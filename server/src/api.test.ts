@@ -960,6 +960,12 @@ describeIfDb("server API", () => {
       devApp = await buildApp(pool, {
         siteUrl: "http://localhost:5173",
         apiUrl: "http://localhost:8787",
+        inviteRequests: {
+          provider: "dev",
+          subject: "local-dev",
+          intakeEnabled: true,
+          mailer: { send: async () => undefined },
+        },
       });
 
       const cookie = await (async () => {
@@ -970,6 +976,23 @@ describeIfDb("server API", () => {
         });
         return cookieFrom(response);
       })();
+
+      const guest = await devApp.inject({
+        method: "GET",
+        url: "/api/me",
+        headers: { cookie },
+      });
+      expect(guest.json()).toMatchObject({
+        kind: "guest",
+        inviteRequestsEnabled: true,
+      });
+      const invite = await devApp.inject({
+        method: "POST",
+        url: "/api/invite-requests",
+        payload: { email: "adventures-dev-guest@example.test" },
+      });
+      expect(invite.statusCode).toBe(202);
+      expect(invite.headers["set-cookie"]).toBeUndefined();
 
       const start = await devApp.inject({
         method: "GET",
@@ -996,10 +1019,24 @@ describeIfDb("server API", () => {
           url: "/api/me",
           headers: { cookie: memberCookie },
         })
-        .then((r) => r.json() as { kind: string; displayName: string | null });
+        .then(
+          (r) =>
+            r.json() as {
+              playerId: string;
+              kind: string;
+              displayName: string | null;
+            },
+        );
       expect(me.kind).toBe("member");
       expect(me.displayName).toBe("Local Dev");
+      expect(me.playerId).toBe(guest.json().playerId);
     } finally {
+      await pool.query(
+        "delete from invite_requests where email = 'adventures-dev-guest@example.test'",
+      );
+      await pool.query(
+        "delete from invite_request_intake where bucket in ('client:127.0.0.1', 'total')",
+      );
       if (devApp) await devApp.close();
       process.env.DEV_IDENTITY = originalDevIdentity;
       process.env.NODE_ENV = originalNodeEnv;

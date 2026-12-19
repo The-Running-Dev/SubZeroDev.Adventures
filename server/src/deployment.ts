@@ -11,6 +11,7 @@
  * answer -- and for a while the answer was no while two comments elsewhere said yes
  * (issue #53).
  */
+import { BlockList, isIP } from "node:net";
 import type { Pool } from "pg";
 import type { AppConfig } from "./app.js";
 import { createMultiSourceCampaignSource } from "./campaigns/multi-source.js";
@@ -18,6 +19,7 @@ import { createDiskCampaignSource } from "./campaigns/source.js";
 import type { CampaignSource } from "./campaigns/source.js";
 import { DEFAULT_CAPTURE_RETENTION_DAYS } from "./captures/store.js";
 import type { DiscussionForum } from "./discussions/forum.js";
+import type { InviteRequestsConfig } from "./invite-requests.js";
 import {
   createPostgresLedger,
   createUnreachableLedger,
@@ -166,6 +168,43 @@ export function parseContentRefreshSecret(
   return value;
 }
 
+export function parseInviteRequestsConfig(
+  owner: string | undefined,
+  enabled: string | undefined,
+  proxyCidr?: string,
+): InviteRequestsConfig | undefined {
+  const intakeEnabled = enabled === "true";
+  const value = owner?.trim();
+  if (!value && !intakeEnabled) return undefined;
+  const match = /^([a-zA-Z0-9._-]+):([^\s]+)$/.exec(value ?? "");
+  if (!match) throw new Error("INVITE_REQUESTS_OWNER must be provider:subject");
+  const cidr = proxyCidr?.trim();
+  let trustedProxy: BlockList | undefined;
+  if (cidr) {
+    const [address = "", prefix, ...extra] = cidr.split("/");
+    const family = isIP(address);
+    const bits = prefix && /^[1-9]\d{0,2}$/.test(prefix) ? Number(prefix) : 0;
+    if (
+      extra.length ||
+      !family ||
+      bits === 0 ||
+      bits > (family === 4 ? 32 : 128)
+    ) {
+      throw new Error(
+        "INVITE_REQUESTS_PROXY_CIDR must be the private upstream subnet",
+      );
+    }
+    trustedProxy = new BlockList();
+    trustedProxy.addSubnet(address, bits, family === 4 ? "ipv4" : "ipv6");
+  }
+  return {
+    provider: match[1]!,
+    subject: match[2]!,
+    intakeEnabled,
+    trustedProxy,
+  };
+}
+
 /** The full `AppConfig` the deployed process hands `buildApp`. `env` is what `index.ts`
  *  read out of the environment; everything else is a property of the deployment. */
 export function deploymentConfig(
@@ -184,6 +223,7 @@ export function deploymentConfig(
     readonly ledgerDatabaseUrl: string | undefined;
     /** `CONTENT_REFRESH_SECRET`, already through `parseContentRefreshSecret`. */
     readonly contentRefreshSecret?: string | undefined;
+    readonly inviteRequests?: InviteRequestsConfig;
   },
 ): AppConfig {
   return {
@@ -201,5 +241,6 @@ export function deploymentConfig(
         ? createUnreachableLedger()
         : createPostgresLedger(env.ledgerDatabaseUrl),
     contentRefreshSecret: env.contentRefreshSecret,
+    inviteRequests: env.inviteRequests,
   };
 }

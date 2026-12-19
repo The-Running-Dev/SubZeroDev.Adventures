@@ -142,8 +142,9 @@ Intake emails the requester a confirmation link first, and a request reaches the
 that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start
 without it. Put `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SECURE`, `MAIL_SMTP_USER` and
 `MAIL_FROM` in the var-file's `env`, and `MAIL_SMTP_PASSWORD` in its secrets. Platform's identity
-provider already sends through Resend over SMTP from the verified `subzerodev.com` domain; give
-Adventures its own sending key there rather than reusing Keycloak's. A link works for 24 hours, an
+provider already sends through Resend over SMTP from the verified `id-mail.subzerodev.com`
+domain (plain `subzerodev.com` is not verified there); give Adventures its own sending key,
+restricted to that domain, rather than reusing Keycloak's. A link works for 24 hours, an
 unconfirmed request is deleted after that, and one address gets at most one link a day.
 
 For an approved request, choose **Start review** before issuing the invitation. In a Platform

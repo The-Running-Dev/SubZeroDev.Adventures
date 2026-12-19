@@ -8,8 +8,11 @@ name: Settings
 # pull request or another branch: the credentials are `infrastructure` environment secrets, and that
 # environment admits only main. deploy/README.md, "Settings changes from CI", lists them.
 #
+# GitHub writes (this repository's environments, secrets and variables, and the app record on the Infra
+# repository) use one-hour tokens from the settings GitHub App, one per owner, never a personal token.
+#
 # The repository is public, so these logs and the plan summary are too. The plan hides sensitive values, and
-# deploy/ci.sh masks each value inside STACK_SECRETS. deploy/tofu.ps1 stays as the local fallback.
+# the tofu action masks each value inside STACK_SECRETS. deploy/tofu.ps1 stays as the local fallback.
 
 on:
   push:
@@ -18,7 +21,6 @@ on:
       - deploy/*.tf
       - deploy/.terraform.lock.hcl
       - deploy/production.tfvars.json
-      - deploy/ci.sh
       - .github/workflows/settings.yml
   workflow_dispatch:
 
@@ -28,9 +30,6 @@ permissions: {}
 concurrency:
   group: settings-production
   cancel-in-progress: false
-
-env:
-  TOFU_VERSION: 1.13.12
 
 jobs:
   plan:
@@ -46,26 +45,46 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: adventures
         with:
-          tofu_version: ${{ env.TOFU_VERSION }}
-          tofu_wrapper: false
-      - name: Plan
-        id: plan
-        run: deploy/ci.sh plan
+          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          owner: The-Running-Dev
+          repositories: SubZeroDev.Adventures
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: infra
+        with:
+          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          owner: AbsoluteZeroDev
+          repositories: SubZeroDev.Infra
+      - id: plan
+        uses: The-Running-Dev/GitHub-ActionTemplates/actions/tofu@08173a5ef47f94c46b68d89b5f8cd08c3fd1aac9 # PR 75, until v2.8.0
+        with:
+          working-directory: deploy
+          var-files: production.tfvars.json
+          plan-file: settings.tfplan
+          backend-config: |
+            bucket    = "subzerodev-tofu-state"
+            key       = "apps/subzerodev-adventures.tfstate"
+            endpoints = { s3 = "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" }
+          # modules/app lives in the private Infra repository.
+          git-token: ${{ steps.infra.outputs.token }}
+          mask-json: ${{ secrets.STACK_SECRETS }}
         env: &credentials
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          STATE_PASSPHRASE: ${{ secrets.STATE_PASSPHRASE }}
-          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          DISPATCH_APP_CLIENT_ID: ${{ secrets.DISPATCH_APP_CLIENT_ID }}
-          DISPATCH_APP_PRIVATE_KEY: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
-          TOFU_GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
-          STACK_SECRETS: ${{ secrets.STACK_SECRETS }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+          TF_VAR_portainer_api_key: ${{ secrets.PORTAINER_API_KEY }}
+          TF_VAR_cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          TF_VAR_cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TF_VAR_dispatch_app_client_id: ${{ secrets.DISPATCH_APP_CLIENT_ID }}
+          TF_VAR_dispatch_app_private_key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          TF_VAR_secrets: ${{ secrets.STACK_SECRETS }}
+          TF_VAR_github_token: ${{ steps.adventures.outputs.token }}
+          TF_VAR_infra_github_token: ${{ steps.infra.outputs.token }}
       # Encrypted with the state passphrase (main.tf's `encryption` block): unreadable without it.
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.changes == 'true'
@@ -98,16 +117,37 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+      # Fresh tokens: the plan job's may have expired while the run waited for approval.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: adventures
         with:
-          tofu_version: ${{ env.TOFU_VERSION }}
-          tofu_wrapper: false
+          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          owner: The-Running-Dev
+          repositories: SubZeroDev.Adventures
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: infra
+        with:
+          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          owner: AbsoluteZeroDev
+          repositories: SubZeroDev.Infra
       - uses: actions/download-artifact@v4
         with:
           name: settings-plan
           path: deploy
       # Applies exactly what was approved. If the state moved since the plan, tofu refuses it as stale; run
       # the workflow again for a fresh plan.
-      - name: Apply
-        run: deploy/ci.sh apply
+      - uses: The-Running-Dev/GitHub-ActionTemplates/actions/tofu@08173a5ef47f94c46b68d89b5f8cd08c3fd1aac9 # PR 75, until v2.8.0
+        with:
+          command: apply
+          working-directory: deploy
+          plan-file: settings.tfplan
+          backend-config: |
+            bucket    = "subzerodev-tofu-state"
+            key       = "apps/subzerodev-adventures.tfstate"
+            endpoints = { s3 = "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com" }
+          git-token: ${{ steps.infra.outputs.token }}
+          mask-json: ${{ secrets.STACK_SECRETS }}
+        # The saved plan holds every variable but the two ephemeral GitHub tokens, which are fresh here.
         env: *credentials

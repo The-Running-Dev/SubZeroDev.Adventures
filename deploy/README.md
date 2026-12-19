@@ -11,11 +11,12 @@ repository.
 
 ## Settings changes from CI
 
-`.github/workflows/settings.yml` runs `deploy/ci.sh`. A push to `main` that touches `deploy/*.tf`, the lock
-file or `deploy/production.tfvars.json` (or a manual run) plans. If the plan has changes, the run waits on
-the `infrastructure-approval` environment: read the plan in the run summary, approve, and the `apply` job
-applies that saved plan and nothing else. A plan made stale by another apply is refused; run the workflow
-again. Pull requests and other branches never plan, because the credentials are only reachable from `main`.
+`.github/workflows/settings.yml` runs GitHub-ActionTemplates' `tofu` action. A push to `main` that touches
+`deploy/*.tf`, the lock file or `deploy/production.tfvars.json` (or a manual run) plans. If the plan has
+changes, the run waits on the `infrastructure-approval` environment: read the plan in the run summary,
+approve, and the `apply` job applies that saved plan and nothing else. A plan made stale by another apply is
+refused; run the workflow again. Pull requests and other branches never plan, because the credentials are
+only reachable from `main`.
 
 - A plain setting (anything in the stack's `env`) is a line in `deploy/production.tfvars.json`, changed
   through a pull request. **The repository is public, so that file is too.** Never put a secret there.
@@ -23,8 +24,33 @@ again. Pull requests and other branches never plan, because the credentials are 
   the `STACK_SECRETS` secret as one JSON object. Change it in your var-file and re-run
   `./deploy/move-settings-to-ci.ps1 -Apply`, then run the workflow by hand: a secret change has no commit
   to trigger it.
-- The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and `ci.sh` masks
-  each value inside `STACK_SECRETS`.
+- The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
+  masks each value inside `STACK_SECRETS`.
+
+### GitHub access: the settings App
+
+OpenTofu writes this repository's `production` environment, its secrets and variables, and the
+`APP_ADVENTURES` variable on `AbsoluteZeroDev/SubZeroDev.Infra`, and `init` reads `modules/app` from that
+private repository. In CI each job mints two one-hour tokens from the `subzerodev-settings` GitHub App, one
+per owner, and passes them as the ephemeral variables `github_token` and `infra_github_token`, so a saved
+plan never holds a token and the apply job brings fresh ones. No personal token is involved. Locally both
+variables are unset and the providers use `GITHUB_TOKEN`, as before.
+
+The App needs these repository permissions, and nothing else:
+
+| Permission     | Access         | Used for                                                       |
+| -------------- | -------------- | -------------------------------------------------------------- |
+| Administration | Read and write | creating and updating the `production` environment             |
+| Environments   | Read and write | environment secrets and variables, on both repositories        |
+| Secrets        | Read and write | repository secrets                                             |
+| Variables      | Read and write | repository variables (`DEPLOY_ENABLED`, the dispatch App's ID) |
+| Contents       | Read           | `modules/app` in the Infra repository                          |
+
+Install it on `The-Running-Dev/SubZeroDev.Adventures` and on `AbsoluteZeroDev/SubZeroDev.Infra`, and only
+there. An App owned by one account installs on the other only when it is set to "Any account"; nobody can
+mint a token from it without its private key. `.github/release-keys.json` names it, and
+SubZeroDev.Automation's `Initialize-ReleaseApp.ps1` stores its client ID (`SETTINGS_APP_CLIENT_ID`) and
+private key (`SETTINGS_APP_PRIVATE_KEY`) in the `infrastructure` environment.
 
 ### Environments and secrets
 
@@ -36,38 +62,35 @@ again. Pull requests and other branches never plan, because the credentials are 
 
 `production` gets no reviewer, because `container.yml`'s code deploys run in it.
 
-| `infrastructure` secret    | Local source (`tofu.ps1`)                                     |
-| -------------------------- | ------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                                        |
-| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                                               |
-| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                                            |
-| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                                        |
-| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                                     |
-| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                                    |
-| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                                  |
-| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`                              |
-| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`                               |
-| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names                        |
-| `TOFU_GITHUB_TOKEN`        | `TOFU_GITHUB_TOKEN` (locally `tofu.ps1` uses `gh auth token`) |
-| `STACK_SECRETS`            | the var-file's `secrets` object                               |
-
-`TOFU_GITHUB_TOKEN` replaces the `gh auth token` a local run uses. It must write this repository's
-environments, secrets and variables, write an environment variable on `AbsoluteZeroDev/SubZeroDev.Infra`,
-and read that repository, which holds `modules/app`. Those are two owners, so a fine-grained token cannot
-cover both: use a classic token with the `repo` scope, and the organization must allow classic tokens.
+| `infrastructure` secret    | Local source (`tofu.ps1`)                               |
+| -------------------------- | ------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                                  |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                                         |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                                      |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                                  |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                               |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                              |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                            |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`                        |
+| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`                         |
+| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names                  |
+| `STACK_SECRETS`            | the var-file's `secrets` object                         |
+| `SETTINGS_APP_PRIVATE_KEY` | the settings App's `.pem` (`Initialize-ReleaseApp.ps1`) |
 
 ### Moving over (once)
 
-1. Create `TOFU_GITHUB_TOKEN` as above and save it as a User environment variable.
+1. Create the `subzerodev-settings` App with the permissions above, install it on both repositories, generate
+   a private key and save it as `~/.keys/subzerodev-settings.pem`.
 2. `./deploy/move-settings-to-ci.ps1` writes `deploy/production.tfvars.json` from your var-file's `env` and
    changes nothing on GitHub. Read the file: it will be public.
-3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above. Values
-   go to `gh secret set` on standard input and are never printed.
-4. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
+3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above except the
+   App's. Values go to `gh secret set` on standard input and are never printed.
+4. `../SubZeroDev.Automation/Initialize-ReleaseApp.ps1` stores the App's client ID and key.
+5. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
    no changes.
 
-The OpenTofu version is `TOFU_VERSION` in the workflow. A local run with an older `tofu` may refuse state
-that CI wrote, so keep yours at least that version.
+The OpenTofu version is the action's `tofu-version`. A local run with an older `tofu` may refuse state that
+CI wrote, so keep yours at least that version.
 
 ## First adoption
 

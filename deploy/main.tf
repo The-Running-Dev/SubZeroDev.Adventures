@@ -46,13 +46,15 @@ terraform {
 provider "cloudflare" {} # CLOUDFLARE_API_TOKEN
 
 provider "github" {
-  owner = "The-Running-Dev" # GITHUB_TOKEN
+  owner = "The-Running-Dev"
+  token = var.github_token # null: GITHUB_TOKEN
 }
 
 # SubZeroDev.Infra has another owner, so the app record is written through this provider, not the module's.
 provider "github" {
   alias = "infra"
-  owner = "AbsoluteZeroDev" # GITHUB_TOKEN
+  owner = "AbsoluteZeroDev"
+  token = var.infra_github_token # null: GITHUB_TOKEN
 }
 
 provider "portainer" {

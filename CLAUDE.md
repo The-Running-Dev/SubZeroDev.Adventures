@@ -352,7 +352,9 @@ nothing else, so every settings change needed that PC.
 Chosen, by the owner: `.github/workflows/settings.yml` plans on a push to `main` that touches `deploy/`, and
 applies the saved plan only after the owner approves the `infrastructure-approval` environment. The
 credentials are `infrastructure` environment secrets, which admit only `main`; the stack's secrets are one
-`STACK_SECRETS` JSON object. Plain settings move to a committed `deploy/production.tfvars.json`, so a
+`STACK_SECRETS` JSON object. The run is GitHub-ActionTemplates' `tofu` action, and its GitHub writes use
+one-hour tokens from the `subzerodev-settings` GitHub App (one per owner, passed as ephemeral variables so a
+saved plan keeps none), not a personal token. Plain settings move to a committed `deploy/production.tfvars.json`, so a
 settings change is a reviewed diff. State stays in R2. `tofu.ps1` stays as the local fallback and reads the
 same committed file. `deploy/move-settings-to-ci.ps1` sets it all up once.
 
@@ -361,7 +363,9 @@ D38 note kept in Infra alone. Anyone who can push to `main` and approve the gate
 DNS and stack. Today that is only the owner. The repository is public, so the settings file and the plan
 logs are too; secrets stay sensitive in the plan and `ci.sh` masks each stack secret.
 
-Rejected: putting a reviewer on `production` (it would gate every code deploy in `container.yml`); planning
+Rejected: a personal token for the GitHub provider (the owner declined it); reusing `subzerodev-releases` or
+the Infra dispatch App (their keys sit in other repositories' environments, which could then rewrite this
+one's secrets); putting a reviewer on `production` (it would gate every code deploy in `container.yml`); planning
 on pull requests (a branch would need the credentials); one approval-gated job that plans and applies (the
 approval would come before anyone saw the plan).
 

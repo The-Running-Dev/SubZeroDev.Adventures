@@ -8,8 +8,9 @@
   repository is public, so it refuses a name in `env` that looks like a secret.
 
   With -Apply it also creates the two GitHub environments the workflow uses and sets the `infrastructure`
-  secrets, from the same User-scope environment variables tofu.ps1 reads plus TOFU_GITHUB_TOKEN, and the
-  var-file's `secrets` map as STACK_SECRETS. Values go to `gh secret set` on standard input and are never
+  secrets, from the same User-scope environment variables tofu.ps1 reads, and the var-file's `secrets` map
+  as STACK_SECRETS. The settings GitHub App's credentials are set by SubZeroDev.Automation's
+  Initialize-ReleaseApp.ps1 from .github/release-keys.json, not here. Values go to `gh secret set` on standard input and are never
   printed. Re-running it overwrites the secrets with the current values, which is also how to rotate one.
 
   - infrastructure: holds the secrets, admits only main, no reviewer.
@@ -63,7 +64,6 @@ $sources = [ordered]@{
   CF_ACCESS_CLIENT_SECRET  = 'TF_VAR_cf_access_client_secret'
   DISPATCH_APP_CLIENT_ID   = 'TF_VAR_dispatch_app_client_id'
   DISPATCH_APP_PRIVATE_KEY = 'DISPATCH_APP_KEY_PATH'
-  TOFU_GITHUB_TOKEN        = 'TOFU_GITHUB_TOKEN'
 }
 $missing = foreach ($source in $sources.Values) { if (-not (Get-Setting $source)) { $source } }
 if ($missing) { throw "Set these User environment variables first: $($missing -join ', ')" }
@@ -112,4 +112,4 @@ foreach ($name in $sources.Keys) {
   Set-Secret $name $value
 }
 Set-Secret 'STACK_SECRETS' ($vars.secrets | ConvertTo-Json -Depth 2 -Compress)
-Write-Host 'Secrets set. Commit deploy/production.tfvars.json through a pull request; the merge runs the first plan.'
+Write-Host 'Secrets set. Next: ../SubZeroDev.Automation/Initialize-ReleaseApp.ps1 for the settings App, then commit deploy/production.tfvars.json through a pull request.'

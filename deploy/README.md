@@ -27,16 +27,18 @@ only reachable from `main`.
 - The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
   masks each value inside `STACK_SECRETS`.
 
-### GitHub access: the settings App
+### GitHub access: the Infra dispatch App
 
 OpenTofu writes this repository's `production` environment, its secrets and variables, and the
 `APP_ADVENTURES` variable on `AbsoluteZeroDev/SubZeroDev.Infra`, and `init` reads `modules/app` from that
-private repository. In CI each job mints two one-hour tokens from the `subzerodev-settings` GitHub App, one
-per owner, and passes them as the ephemeral variables `github_token` and `infra_github_token`, so a saved
-plan never holds a token and the apply job brings fresh ones. No personal token is involved. Locally both
-variables are unset and the providers use `GITHUB_TOKEN`, as before.
+private repository. In CI each job mints two one-hour tokens from the Infra dispatch GitHub App (the one
+`container.yml` already uses), one per owner, and passes them as the ephemeral variables `github_token` and
+`infra_github_token`, so a saved plan never holds a token and the apply job brings fresh ones. No personal
+token is involved. Its client ID is the repository variable `INFRA_DISPATCH_APP_CLIENT_ID`; its key is the
+`infrastructure` secret `DISPATCH_APP_PRIVATE_KEY`, the same `.pem` OpenTofu already stores as
+`INFRA_DISPATCH_APP_KEY`. Locally both variables are unset and the providers use `GITHUB_TOKEN`, as before.
 
-The App needs these repository permissions, and nothing else:
+The App keeps Actions: read and write, and needs these repository permissions too:
 
 | Permission     | Access         | Used for                                                       |
 | -------------- | -------------- | -------------------------------------------------------------- |
@@ -46,11 +48,14 @@ The App needs these repository permissions, and nothing else:
 | Variables      | Read and write | repository variables (`DEPLOY_ENABLED`, the dispatch App's ID) |
 | Contents       | Read           | `modules/app` in the Infra repository                          |
 
-Install it on `The-Running-Dev/SubZeroDev.Adventures` and on `AbsoluteZeroDev/SubZeroDev.Infra`, and only
-there. An App owned by one account installs on the other only when it is set to "Any account"; nobody can
-mint a token from it without its private key. `.github/release-keys.json` names it, and
-SubZeroDev.Automation's `Initialize-ReleaseApp.ps1` stores its client ID (`SETTINGS_APP_CLIENT_ID`) and
-private key (`SETTINGS_APP_PRIVATE_KEY`) in the `infrastructure` environment.
+It stays installed on `AbsoluteZeroDev/SubZeroDev.Infra` and is also installed on
+`The-Running-Dev/SubZeroDev.Adventures`. An App owned by one account installs on the other only when it is
+set to "Any account"; nobody can mint a token from it without its private key.
+
+**Known cost, chosen by the owner:** the App's key is in the `production` environment of every app that
+deploys through Infra (Adventures, Dashboard, Platform and others). After this change any of those
+environments can mint a token that rewrites this repository's environments, secrets and variables, and
+the Infra repository's, not only start a deploy. A dedicated App would have kept that to this repository.
 
 ### Environments and secrets
 
@@ -62,31 +67,29 @@ private key (`SETTINGS_APP_PRIVATE_KEY`) in the `infrastructure` environment.
 
 `production` gets no reviewer, because `container.yml`'s code deploys run in it.
 
-| `infrastructure` secret    | Local source (`tofu.ps1`)                               |
-| -------------------------- | ------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                                  |
-| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                                         |
-| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                                      |
-| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                                  |
-| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                               |
-| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                              |
-| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                            |
-| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`                        |
-| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`                         |
-| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names                  |
-| `STACK_SECRETS`            | the var-file's `secrets` object                         |
-| `SETTINGS_APP_PRIVATE_KEY` | the settings App's `.pem` (`Initialize-ReleaseApp.ps1`) |
+| `infrastructure` secret    | Local source (`tofu.ps1`)              |
+| -------------------------- | -------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                 |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                        |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                     |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                 |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`              |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`             |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`           |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`       |
+| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`        |
+| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names |
+| `STACK_SECRETS`            | the var-file's `secrets` object        |
 
 ### Moving over (once)
 
-1. Create the `subzerodev-settings` App with the permissions above, install it on both repositories, generate
-   a private key and save it as `~/.keys/subzerodev-settings.pem`.
+1. On the Infra dispatch App's settings page, add the permissions above, accept them on the existing
+   installation, and install the App on `The-Running-Dev/SubZeroDev.Adventures`.
 2. `./deploy/move-settings-to-ci.ps1` writes `deploy/production.tfvars.json` from your var-file's `env` and
    changes nothing on GitHub. Read the file: it will be public.
-3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above except the
-   App's. Values go to `gh secret set` on standard input and are never printed.
-4. `../SubZeroDev.Automation/Initialize-ReleaseApp.ps1` stores the App's client ID and key.
-5. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
+3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above. Values
+   go to `gh secret set` on standard input and are never printed.
+4. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
    no changes.
 
 The OpenTofu version is the action's `tofu-version`. A local run with an older `tofu` may refuse state that

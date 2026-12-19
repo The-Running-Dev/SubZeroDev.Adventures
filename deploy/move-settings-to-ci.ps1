@@ -9,8 +9,8 @@
 
   With -Apply it also creates the two GitHub environments the workflow uses and sets the `infrastructure`
   secrets, from the same User-scope environment variables tofu.ps1 reads, and the var-file's `secrets` map
-  as STACK_SECRETS. The settings GitHub App's credentials are set by SubZeroDev.Automation's
-  Initialize-ReleaseApp.ps1 from .github/release-keys.json, not here. Values go to `gh secret set` on standard input and are never
+  as STACK_SECRETS. The workflow mints its GitHub tokens from the Infra dispatch App with
+  DISPATCH_APP_PRIVATE_KEY and the INFRA_DISPATCH_APP_CLIENT_ID variable OpenTofu already writes. Values go to `gh secret set` on standard input and are never
   printed. Re-running it overwrites the secrets with the current values, which is also how to rotate one.
 
   - infrastructure: holds the secrets, admits only main, no reviewer.
@@ -112,4 +112,4 @@ foreach ($name in $sources.Keys) {
   Set-Secret $name $value
 }
 Set-Secret 'STACK_SECRETS' ($vars.secrets | ConvertTo-Json -Depth 2 -Compress)
-Write-Host 'Secrets set. Next: ../SubZeroDev.Automation/Initialize-ReleaseApp.ps1 for the settings App, then commit deploy/production.tfvars.json through a pull request.'
+Write-Host 'Secrets set. Commit deploy/production.tfvars.json through a pull request; the merge runs the first plan.'

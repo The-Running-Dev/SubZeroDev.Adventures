@@ -9,7 +9,8 @@ name: Settings
 # environment admits only main. deploy/README.md, "Settings changes from CI", lists them.
 #
 # GitHub writes (this repository's environments, secrets and variables, and the app record on the Infra
-# repository) use one-hour tokens from the settings GitHub App, one per owner, never a personal token.
+# repository) use one-hour tokens from the Infra dispatch GitHub App, one per owner, never a personal token.
+# Its client ID is the repository variable OpenTofu already writes; its key is DISPATCH_APP_PRIVATE_KEY here.
 #
 # The repository is public, so these logs and the plan summary are too. The plan hides sensitive values, and
 # the tofu action masks each value inside STACK_SECRETS. deploy/tofu.ps1 stays as the local fallback.
@@ -48,15 +49,15 @@ jobs:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: adventures
         with:
-          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
-          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           owner: The-Running-Dev
           repositories: SubZeroDev.Adventures
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: infra
         with:
-          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
-          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           owner: AbsoluteZeroDev
           repositories: SubZeroDev.Infra
       - id: plan
@@ -121,15 +122,15 @@ jobs:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: adventures
         with:
-          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
-          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           owner: The-Running-Dev
           repositories: SubZeroDev.Adventures
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: infra
         with:
-          client-id: ${{ vars.SETTINGS_APP_CLIENT_ID }}
-          private-key: ${{ secrets.SETTINGS_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           owner: AbsoluteZeroDev
           repositories: SubZeroDev.Infra
       - uses: actions/download-artifact@v4

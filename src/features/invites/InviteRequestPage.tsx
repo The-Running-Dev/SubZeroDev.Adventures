@@ -48,10 +48,10 @@ export default function InviteRequestPage() {
       </div>
       {received ? (
         <p role="status">{t("inviteReceived")}</p>
-      ) : loading ? (
-        <ResourceState state="loading" />
       ) : !online ? (
         <ResourceState state="offline" />
+      ) : loading ? (
+        <ResourceState state="loading" />
       ) : accountError ? (
         <ResourceState state="error" error={accountError} />
       ) : identity.kind === "member" ? (

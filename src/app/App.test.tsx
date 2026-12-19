@@ -235,6 +235,22 @@ describe("persistent application routing", () => {
     ).toBeVisible();
   });
 
+  it("shows the offline state without waiting for account data on the invite page", async () => {
+    window.history.replaceState({}, "", "/request-invite");
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+    try {
+      render(<App apiUrl={apiUrl} />);
+      await screen.findByRole("heading", { name: "Request an invite" });
+      expect(
+        screen.getByText("You are offline. Reconnect to use this action."),
+      ).toBeVisible();
+      expect(screen.getByRole("link", { name: "Keep playing" })).toBeVisible();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it("keeps navigation available when the catalog fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("unavailable")));
     const user = userEvent.setup();

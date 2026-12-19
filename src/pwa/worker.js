@@ -3,7 +3,7 @@ const PRECACHE = /* PRECACHE */ [];
 const CACHE = "adventures-shell-BUILD_VERSION";
 const STATIC = new Set(PRECACHE);
 const ROUTES =
-  /^\/(?:|offline(?:\/[^/.]+)?\/?|ranking\/?|profile\/?|content\/?|captures\/?|request-invite\/?|start\/?|discussions(?:\/[^/.]+)?\/?|u\/[^/.]+\/?|play\/[^/.]+\/?|oauth\/consent\/?)$/;
+  /^\/(?:|offline(?:\/[^/.]+)?\/?|ranking\/?|profile\/?|content\/?|captures\/?|request-invite(?:\/confirm)?\/?|start\/?|discussions(?:\/[^/.]+)?\/?|u\/[^/.]+\/?|play\/[^/.]+\/?|oauth\/consent\/?)$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

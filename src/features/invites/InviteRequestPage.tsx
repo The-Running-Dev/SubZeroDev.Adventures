@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ApiError, request } from "../../api/client";
+import { useLocale } from "../../app/locale/useLocale";
 import { useAccount } from "../../app/providers/AccountProvider";
 import { ResourceState } from "../../components/ResourceState";
 import { useOnline } from "../../pwa/usePwa";
@@ -11,6 +12,7 @@ export default function InviteRequestPage() {
   const { t } = useTranslation("account");
   const { apiUrl, identity, loading, error: accountError } = useAccount();
   const online = useOnline();
+  const { locale } = useLocale();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [received, setReceived] = useState(false);
@@ -23,7 +25,7 @@ export default function InviteRequestPage() {
       await request(apiUrl, "/api/invite-requests", {
         method: "POST",
         public: true,
-        body: { email },
+        body: { email, locale },
       });
       setEmail("");
       setReceived(true);

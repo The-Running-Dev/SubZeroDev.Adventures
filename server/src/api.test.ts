@@ -964,6 +964,7 @@ describeIfDb("server API", () => {
           provider: "dev",
           subject: "local-dev",
           intakeEnabled: true,
+          mailer: { send: async () => undefined },
         },
       });
 

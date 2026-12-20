@@ -80,10 +80,3 @@ variable "infra_github_token" {
   sensitive   = true
   ephemeral   = true
 }
-
-variable "optional_secrets" {
-  description = "Stack secrets that are each their own `infrastructure` secret rather than part of STACK_SECRETS, so one can be added without rewriting the rest (STACK_SECRETS cannot be read back to extend). An empty value is left out of the stack."
-  type        = map(string)
-  sensitive   = true
-  default     = {}
-}

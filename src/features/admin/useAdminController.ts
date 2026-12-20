@@ -37,6 +37,9 @@ export function useAdminController({
     loading: queueLoading,
   } = useSubmissionQueue(demo.apiUrl, sourcesToken.toString());
   const [reviewBusyId, setReviewBusyId] = useState<string>();
+  const [reviewBusyDecision, setReviewBusyDecision] = useState<
+    "approve" | "reject"
+  >();
   const [reviewError, setReviewError] = useState<{
     id: string;
     error: unknown;
@@ -46,6 +49,7 @@ export function useAdminController({
     decision: "approve" | "reject",
   ): Promise<void> {
     setReviewBusyId(id);
+    setReviewBusyDecision(decision);
     setReviewError(undefined);
     try {
       await request(
@@ -63,6 +67,7 @@ export function useAdminController({
       });
     } finally {
       setReviewBusyId(undefined);
+      setReviewBusyDecision(undefined);
     }
   }
   const [removingId, setRemovingId] = useState<string>();
@@ -234,6 +239,7 @@ export function useAdminController({
     queueError,
     refetchQueue,
     reviewBusyId,
+    reviewBusyDecision,
     setReviewBusyId,
     reviewError,
     setReviewError,

@@ -2245,6 +2245,16 @@
   text-transform: uppercase;
 }
 
+.admin-count {
+  background: var(--cyan);
+  color: var(--screen);
+  font-size: 0.6875rem;
+  margin-left: 0.6rem;
+  min-width: 1.25rem;
+  padding: 0.15rem 0.4rem;
+  text-align: center;
+}
+
 .admin-facts {
   display: grid;
   gap: 0.4rem 1.5rem;

@@ -12,6 +12,7 @@ import {
   PlatformInviteError,
   type PlatformInviteAnswer,
 } from "../invites/platform.js";
+import { sendInviteAlert } from "../invites/alerts.js";
 import { guardPrincipal } from "../principal.js";
 
 const intake = "/api/invite-requests";
@@ -245,6 +246,10 @@ export function registerInviteRequestRoutes(
           [hash],
         );
         if (!rows[0]?.ok) return reply.code(400).send(error("invalid_token"));
+        // Not awaited: a slow webhook must not hold the requester's confirmation page.
+        void sendInviteAlert(pool, config, siteUrl, (message, failure) =>
+          request.log.warn({ err: failure }, message),
+        );
       } catch {
         request.log.error("Invite request confirmation write failed");
         return reply.code(503).send(error("intake_unavailable"));
@@ -276,6 +281,20 @@ export function registerInviteRequestRoutes(
     platform_state as "platformState",
     platform_username as "platformUsername",
     platform_detail as "platformDetail"`;
+
+  /** The badge on the Admin link: how many requests wait for a decision. */
+  app.get(
+    `${queue}/pending`,
+    { preHandler: owner },
+    async (_request, reply) => {
+      reply.header("Cache-Control", "no-store");
+      const { rows } = await pool.query<{ pending: number }>(
+        `select count(*)::int as pending from invite_requests
+       where status in ('pending', 'reviewing') and updated_at > now() - interval '30 days'`,
+      );
+      return { pending: rows[0]!.pending };
+    },
+  );
 
   app.get<{ Querystring: { before?: string } }>(
     queue,

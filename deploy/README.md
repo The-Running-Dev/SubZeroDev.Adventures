@@ -261,6 +261,13 @@ domain (plain `subzerodev.com` is not verified there); give Adventures its own s
 restricted to that domain, rather than reusing Keycloak's. A link works for 24 hours, an
 unconfirmed request is deleted after that, and one address gets at most one link a day.
 
+The owner hears about waiting requests by email and Discord, and the Admin link carries a count. Set
+`INVITE_REQUESTS_NOTIFY_EMAIL` (needs the mail settings above) and `INVITE_REQUESTS_DISCORD_WEBHOOK`
+in the stack's **secrets**, not the committed settings file: the first is the owner's address and the
+second lets anyone post to the channel. Either may be left out. A notice goes out when a request
+confirms, at most one an hour, and the maintenance tick sends what that hour held back; none while the
+queue is empty. It links to `/?admin#invite-requests` and never names the requester.
+
 For an approved request, choose **Start review** before issuing the invitation. In a Platform
 identity-provider admin session, run the existing `npm run cli -- invite USERNAME --email ADDRESS
 --state DIR` from Platform's `workloads/identity-provider`. Record the CLI operation ID in the

@@ -42,6 +42,7 @@ import {
   sweepExpiredInviteRequests,
   type InviteRequestsConfig,
 } from "./invite-requests.js";
+import { sendInviteAlert } from "./invites/alerts.js";
 import { registerInviteRequestRoutes } from "./routes/invite-requests.js";
 import {
   backfillDependencies,
@@ -324,6 +325,18 @@ export async function buildApp(
   };
   registerSessionRoutes(app, pool, cell, identityProviders, configuredInvites);
   registerInviteRequestRoutes(app, pool, configuredInvites, siteUrl);
+  // Sends what the hourly bound held back (`invites/alerts.ts`); a no-op without targets.
+  const alertTimer = configuredInvites?.notify
+    ? setInterval(
+        () =>
+          void sendInviteAlert(pool, configuredInvites, siteUrl, (m, e) =>
+            warn(m, e),
+          ),
+        RECONCILE_INTERVAL_MS,
+      )
+    : undefined;
+  alertTimer?.unref();
+  app.addHook("onClose", async () => clearInterval(alertTimer));
   registerReplayRoutes(app, pool, cell);
   registerOfflineRoutes(app, pool, cell);
   registerIdentityRoutes(app, pool, identityProviders, { siteUrl, apiUrl });

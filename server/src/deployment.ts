@@ -20,6 +20,7 @@ import type { CampaignSource } from "./campaigns/source.js";
 import { DEFAULT_CAPTURE_RETENTION_DAYS } from "./captures/store.js";
 import type { DiscussionForum } from "./discussions/forum.js";
 import type { InviteRequestsConfig } from "./invite-requests.js";
+import { discordWebhookPattern } from "./invites/alerts.js";
 import {
   createPostgresLedger,
   createUnreachableLedger,
@@ -172,6 +173,8 @@ export function parseInviteRequestsConfig(
   owner: string | undefined,
   enabled: string | undefined,
   proxyCidr?: string,
+  notifyEmail?: string,
+  discordWebhook?: string,
 ): InviteRequestsConfig | undefined {
   const intakeEnabled = enabled === "true";
   const value = owner?.trim();
@@ -197,11 +200,25 @@ export function parseInviteRequestsConfig(
     trustedProxy = new BlockList();
     trustedProxy.addSubnet(address, bits, family === 4 ? "ipv4" : "ipv6");
   }
+  const email = notifyEmail?.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new Error("INVITE_REQUESTS_NOTIFY_EMAIL must be an email address");
+  const webhook = discordWebhook?.trim();
+  if (webhook && !discordWebhookPattern.test(webhook))
+    throw new Error(
+      "INVITE_REQUESTS_DISCORD_WEBHOOK must be a Discord webhook URL",
+    );
   return {
     provider: match[1]!,
     subject: match[2]!,
     intakeEnabled,
     trustedProxy,
+    ...((email || webhook) && {
+      notify: {
+        ...(email && { email }),
+        ...(webhook && { discordWebhook: webhook }),
+      },
+    }),
   };
 }
 

@@ -78,6 +78,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           TF_VAR_state_passphrase: ${{ secrets.STATE_PASSPHRASE }}
+          TF_VAR_r2_account_id: ${{ secrets.R2_ACCOUNT_ID }}
           TF_VAR_portainer_api_key: ${{ secrets.PORTAINER_API_KEY }}
           TF_VAR_cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TF_VAR_cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

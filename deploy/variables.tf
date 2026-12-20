@@ -4,6 +4,11 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
+variable "r2_account_id" {
+  description = "The Cloudflare R2 account that holds the state bucket, to read Platform's identity-provider state."
+  type        = string
+}
+
 variable "portainer_url" {
   type    = string
   default = "https://containers.subzerodev.com"

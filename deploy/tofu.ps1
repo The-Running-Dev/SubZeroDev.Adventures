@@ -42,6 +42,7 @@ if ($required -contains 'DISPATCH_APP_KEY_PATH') {
 $varFile = if ($env:ADVENTURES_TFVARS) { $env:ADVENTURES_TFVARS } else { Join-Path $HOME '.subzerodev/adventures.tfvars.json' }
 if (-not (Test-Path $varFile)) { throw "Missing $varFile. Write it with scripts/export-stack-env.ps1 (SubZeroDev.Infra)." }
 
+$env:TF_VAR_r2_account_id = $env:R2_ACCOUNT_ID
 $env:AWS_ACCESS_KEY_ID = $env:R2_ACCESS_KEY_ID
 $env:AWS_SECRET_ACCESS_KEY = $env:R2_SECRET_ACCESS_KEY
 if (-not (Test-Path backend.hcl)) {

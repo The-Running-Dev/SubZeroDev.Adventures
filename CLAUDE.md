@@ -343,6 +343,31 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-20 — The invitation service's secret comes from Platform's state, not a copy
+
+Context: Platform's `identity-provider` root generates `invite_api_secret`, and Adventures needs it as
+`PLATFORM_INVITES_SECRET`. Copying it into Portainer by hand, then into `STACK_SECRETS`, was a manual step
+the owner refused, and it would also have left two copies to drift on a rotation.
+
+Chosen, by the owner's request for no manual copy: `deploy/main.tf` reads Platform's state with
+`data.terraform_remote_state.identity` (same R2 bucket, keys and state passphrase) and merges
+`invite_api_secret` into the stack's `secrets`. The state is encrypted, so the `encryption` block gains
+`remote_state_data_sources`. The value is sensitive in Platform's output and stays so here: never in
+`production.tfvars.json`, never in `STACK_SECRETS` (the bootstrap skips the name). `r2_account_id` is a new
+variable (CI: `TF_VAR_r2_account_id` from the `R2_ACCOUNT_ID` secret; `tofu.ps1` sets it from the same User
+variable). Checked locally with OpenTofu 1.10.6: an encrypted state is readable through the data source with
+the block and refused without it.
+
+Rejected: writing the value into `STACK_SECRETS` from a script (GitHub secrets cannot be read back to merge
+with, so the whole object would have to be rebuilt); a copy in the public settings file; a second secret
+generated here and sent to Platform (Platform generates it, and one owner of the value is simpler).
+
+Known cost: this root now depends on Platform's state: its plan fails until Platform has applied the
+service, and Settings reads another root's encrypted state with the shared passphrase. A rotation on Platform
+reaches Adventures at its next Settings run, which must be started by hand.
+
+Reversibility: cheap. Drop the data source and the `merge`, and put the secret back in `STACK_SECRETS`.
+
 #### 2026-12-20 — Settings apply on merge; the approval environment is removed
 
 Context: the 2026-12-19 entry below put a manual approval between plan and apply, through the

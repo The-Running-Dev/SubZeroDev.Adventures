@@ -191,23 +191,24 @@ export function AdminSources({
           <div className="admin-form">
             <h3 className="admin-subheading">{t("uploadTitle")}</h3>
             <div className="admin-form-row">
-              {/* The native chooser stays in the page, hidden, so its label and the
-                  browser's own file dialog still work; the icon button opens it. */}
-              <input
-                ref={fileInput}
-                id="admin-json-file"
-                className="visually-hidden"
-                type="file"
-                accept="application/json,.json"
-                aria-label={t("file")}
-                tabIndex={-1}
-                onChange={(event) => {
-                  setSelectedFile(event.target.files?.[0]);
-                  setFileOutcome(undefined);
-                }}
-                disabled={!canManageSources || addingFile}
-              />
               <div className="admin-file-pick">
+                {/* The native chooser stays in the page, laid under the icon button and
+                  invisible, so its label and the browser's own file dialog still work;
+                  the icon button opens it. */}
+                <input
+                  ref={fileInput}
+                  id="admin-json-file"
+                  className="admin-file-input"
+                  type="file"
+                  accept="application/json,.json"
+                  aria-label={t("file")}
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    setSelectedFile(event.target.files?.[0]);
+                    setFileOutcome(undefined);
+                  }}
+                  disabled={!canManageSources || addingFile}
+                />
                 <IconButton
                   icon="file"
                   label={t("chooseFile")}

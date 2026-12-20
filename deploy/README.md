@@ -4,8 +4,8 @@ Manages the production Adventures stack on the VPS through `modules/app` of SubZ
 the Portainer Git stack (stack 26, project `subzerodev-adventures`), the Cloudflare tunnel route and DNS
 record for `adventures-api.subzerodev.com`, and the GitHub `production` environment (`INFRA_DISPATCH_APP_CLIENT_ID` and `INFRA_DISPATCH_APP_KEY`).
 
-Settings changes run in CI: edit `deploy/`, merge to `main`, and approve the plan in the **Settings**
-workflow (see "Settings changes from CI" below). `./deploy/tofu.ps1` stays as the local fallback; it loads
+Settings changes run in CI: edit `deploy/` and merge to `main`. The merge is the approval: the **Settings**
+workflow plans and applies with no further step (see "Settings changes from CI" below). `./deploy/tofu.ps1` stays as the local fallback; it loads
 credentials from your User-scope environment and the stack's secrets from a private var-file outside the
 repository.
 
@@ -13,15 +13,15 @@ repository.
 
 `.github/workflows/settings.yml` runs GitHub-ActionTemplates' `tofu` action. A push to `main` that touches
 `deploy/*.tf`, the lock file or `deploy/production.tfvars.json` (or a manual run) plans. If the plan has
-changes, the run waits on the `infrastructure-approval` environment: read the plan in the run summary,
-approve, and the `apply` job applies that saved plan and nothing else. A plan made stale by another apply is
-refused; run the workflow again. Pull requests and other branches never plan, because the credentials are
+changes, the `apply` job applies that saved plan and nothing else, straight away. There is no approval step:
+merging to `main` is the approval, so review a settings change in its pull request, and read what was applied
+in the run summary. A plan made stale by another apply is refused; run the workflow again. Pull requests and other branches never plan, because the credentials are
 only reachable from `main`.
 
 - A plain setting (anything in the stack's `env`) is a line in `deploy/production.tfvars.json`, changed
   through a pull request. **The repository is public, so that file is too.** Never put a secret there.
 - A secret (the stack's `secrets`: `DB_PASSWORD`, `OIDC_CLIENT_SECRET`, `MAIL_SMTP_PASSWORD` ...) lives in
-  the `STACK_SECRETS` secret as one JSON object. Change it in Portainer, run **Settings bootstrap** with
+  the `STACK_SECRETS` secret as one JSON object. Change it in Portainer, run **Settings Bootstrap** with
   "write" ticked to copy the stack into `STACK_SECRETS` again, then run **Settings** by hand: a secret change
   has no commit to trigger it.
 - The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
@@ -59,13 +59,12 @@ the Infra repository's, not only start a deploy. A dedicated App would have kept
 
 ### Environments and secrets
 
-| Environment               | Admits    | Reviewer | Holds                                        |
-| ------------------------- | --------- | -------- | -------------------------------------------- |
-| `infrastructure`          | `main`    | none     | the secrets below                            |
-| `infrastructure-approval` | `main`    | you      | nothing; it is the approval gate             |
-| `production`              | unchanged | none     | written by OpenTofu; used by `container.yml` |
+| Environment      | Admits    | Reviewer | Holds                                        |
+| ---------------- | --------- | -------- | -------------------------------------------- |
+| `infrastructure` | `main`    | none     | the secrets below                            |
+| `production`     | unchanged | none     | written by OpenTofu; used by `container.yml` |
 
-`production` gets no reviewer, because `container.yml`'s code deploys run in it.
+Neither has a reviewer: a merge to `main` is the approval for code deploys and settings changes alike.
 
 | `infrastructure` secret    | Local source (`tofu.ps1`)                    |
 | -------------------------- | -------------------------------------------- |
@@ -82,7 +81,7 @@ the Infra repository's, not only start a deploy. A dedicated App would have kept
 
 ### Moving over (once)
 
-Nothing runs on a PC. `.github/workflows/settings-bootstrap.yml` (**Settings bootstrap**, run by hand) does
+Nothing runs on a PC. `.github/workflows/settings-bootstrap.yml` (**Settings Bootstrap**, run by hand) does
 the GitHub side through `deploy/bootstrap-settings.ps1`.
 
 1. On the Infra dispatch App's settings page, add the permissions above, accept them on the existing
@@ -92,14 +91,15 @@ the GitHub side through `deploy/bootstrap-settings.ps1`.
    `R2_SECRET_ACCESS_KEY`, `STATE_PASSPHRASE`, `PORTAINER_API_KEY`, `CF_ACCESS_CLIENT_ID`,
    `CF_ACCESS_CLIENT_SECRET`. Nothing in GitHub holds these where a workflow can copy them from.
    `STATE_PASSPHRASE` must be the one the state is encrypted with; the others can be freshly minted tokens.
-3. Run **Settings bootstrap** without "write". It creates both environments (you, the runner, become the
-   approval reviewer), copies the dispatch App's key from `production`, and lists which stack names would
+3. Run **Settings Bootstrap** without "write". It sets `infrastructure` to admit only `main`, copies the
+   dispatch App's key from `production`, and lists which stack names would
    be committed as plain settings and which would go to `STACK_SECRETS`. Names only; nothing is stored.
 4. If the split is right, run it again with "write". It stores `STACK_SECRETS` and pushes
    `deploy/production.tfvars.json` to the `settings-bootstrap` branch. The repository is public, so the
    file is public from that push on.
 5. Open a pull request from `settings-bootstrap` and merge it. That merge runs the first **Settings** plan,
-   which should show no changes: the stack's env hash only matches if the copy is exact.
+   which should show no changes: the stack's env hash only matches if the copy is exact. With no approval
+   step, a plan that does show changes is applied straight away, so read the split in step 3 first.
 
 The OpenTofu version is the action's `tofu-version`. A local run with an older `tofu` may refuse state that
 CI wrote, so keep yours at least that version.

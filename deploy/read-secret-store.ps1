@@ -38,8 +38,13 @@ function Invoke-Bws([string[]]$Arguments) {
   @(($output -join "`n") | ConvertFrom-Json -AsHashtable -NoEnumerate | ForEach-Object { $_ })
 }
 
-$matching = @(Invoke-Bws 'project', 'list' | Where-Object { $_.name -ceq $project })
-if ($matching.Count -ne 1) { throw "The token sees $($matching.Count) Bitwarden projects named '$project'; it needs exactly one." }
+$projects = @(Invoke-Bws 'project', 'list')
+$matching = @($projects | Where-Object { $_.name -ceq $project })
+if ($matching.Count -ne 1) {
+  # Project names are not secret; listing them shows a misspelling or a machine account without access.
+  $visible = @($projects | ForEach-Object { $_.name } | Sort-Object)
+  throw "The token sees $($matching.Count) Bitwarden projects named '$project'; it needs exactly one. It sees: $(if ($visible) { $visible -join ', ' } else { 'none, so give its machine account access to the project' })."
+}
 $stored = @{}
 foreach ($secret in Invoke-Bws 'secret', 'list', $matching[0].id) {
   if ($GitHub -and $secret.value) {

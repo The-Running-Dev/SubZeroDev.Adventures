@@ -1,5 +1,7 @@
 export const accountEn = {
   admin: "Admin",
+  adminPending_one: "Admin, {{count}} invite request waiting",
+  adminPending_other: "Admin, {{count}} invite requests waiting",
   profile: "Profile",
   captures: "Problem reports",
   signOut: "Sign out",
@@ -53,6 +55,8 @@ export const accountEn = {
 };
 export const accountBg = {
   admin: "Администриране",
+  adminPending_one: "Администриране, {{count}} заявка за покана чака",
+  adminPending_other: "Администриране, {{count}} заявки за покани чакат",
   profile: "Профил",
   captures: "Доклади за проблеми",
   signOut: "Изход",

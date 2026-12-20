@@ -6,6 +6,12 @@ import type { Mailer } from "./mail/mailer.js";
 import type { Principal } from "./principal.js";
 import { findPlayerByIdentity, isAdmin } from "./roles.js";
 
+export interface InviteAlertTargets {
+  /** Needs `mailer`. */
+  readonly email?: string;
+  readonly discordWebhook?: string;
+}
+
 export interface InviteRequestsConfig {
   readonly provider: string;
   readonly subject: string;
@@ -13,6 +19,8 @@ export interface InviteRequestsConfig {
   readonly trustedProxy?: BlockList;
   /** Sends the confirmation link. Intake stays off without one (`app.ts`). */
   readonly mailer?: Mailer;
+  /** Where the owner hears that confirmed requests are waiting (`invites/alerts.ts`). */
+  readonly notify?: InviteAlertTargets;
   /** Platform's invitation service, which Approve calls. Approve answers 503 without it. */
   readonly platform?: PlatformInvites;
 }

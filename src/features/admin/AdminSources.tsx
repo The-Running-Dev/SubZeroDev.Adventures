@@ -97,7 +97,8 @@ export function AdminSources({
                           icon="sync"
                           label={t("sync")}
                           onClick={onSync}
-                          disabled={syncing || !online}
+                          disabled={!online}
+                          busy={syncing}
                         />
                       )}
                       {source.removable && (
@@ -110,9 +111,8 @@ export function AdminSources({
                               : t("remove")
                           }
                           onClick={() => void handleRemove(source.id)}
-                          disabled={
-                            removingId === source.id || !canManageSources
-                          }
+                          disabled={!canManageSources}
+                          busy={removingId === source.id}
                         />
                       )}
                       {removeError?.id === source.id && (
@@ -152,16 +152,14 @@ export function AdminSources({
                 onChange={(event) => setUrlValue(event.target.value)}
                 disabled={!canManageSources}
               />
-              <button
-                type="button"
-                className="admin-sync"
+              <IconButton
+                icon="plus"
+                label={addingUrl ? t("adding") : t("add")}
+                hint={t("addUrlHint")}
                 onClick={() => void handleAddUrl()}
-                disabled={
-                  addingUrl || !urlLabel || !urlValue || !canManageSources
-                }
-              >
-                {addingUrl ? t("adding") : t("add")}
-              </button>
+                disabled={!urlLabel || !urlValue || !canManageSources}
+                busy={addingUrl}
+              />
             </div>
             {urlOutcome && <AddOutcomeNote outcome={urlOutcome} />}
           </div>
@@ -178,14 +176,14 @@ export function AdminSources({
               disabled={!canManageSources}
             />
             <div className="admin-form-row">
-              <button
-                type="button"
-                className="admin-sync"
+              <IconButton
+                icon="plus"
+                label={addingPaste ? t("adding") : t("add")}
+                hint={t("addPasteHint")}
                 onClick={() => void handleAddPaste()}
-                disabled={addingPaste || !pasteText.trim() || !canManageSources}
-              >
-                {addingPaste ? t("adding") : t("add")}
-              </button>
+                disabled={!pasteText.trim() || !canManageSources}
+                busy={addingPaste}
+              />
             </div>
             {pasteOutcome && <AddOutcomeNote outcome={pasteOutcome} />}
           </div>
@@ -193,34 +191,45 @@ export function AdminSources({
           <div className="admin-form">
             <h3 className="admin-subheading">{t("uploadTitle")}</h3>
             <div className="admin-form-row">
-              <label className="admin-file-label" htmlFor="admin-json-file">
-                {t("file")}
-              </label>
-              <input
-                ref={fileInput}
-                id="admin-json-file"
-                type="file"
-                accept="application/json,.json"
-                onChange={(event) => {
-                  setSelectedFile(event.target.files?.[0]);
-                  setFileOutcome(undefined);
-                }}
-                disabled={!canManageSources || addingFile}
-              />
-              <button
-                type="button"
-                className="admin-sync"
+              <div className="admin-file-pick">
+                {/* The native chooser stays in the page, laid under the icon button and
+                  invisible, so its label and the browser's own file dialog still work;
+                  the icon button opens it. */}
+                <input
+                  ref={fileInput}
+                  id="admin-json-file"
+                  className="admin-file-input"
+                  type="file"
+                  accept="application/json,.json"
+                  aria-label={t("file")}
+                  tabIndex={-1}
+                  onChange={(event) => {
+                    setSelectedFile(event.target.files?.[0]);
+                    setFileOutcome(undefined);
+                  }}
+                  disabled={!canManageSources || addingFile}
+                />
+                <IconButton
+                  icon="file"
+                  label={t("chooseFile")}
+                  onClick={() => fileInput.current?.click()}
+                  disabled={!canManageSources || addingFile}
+                />
+                <p className="admin-file-name" role="status">
+                  {selectedFile
+                    ? t("selected", { name: selectedFile.name })
+                    : t("noFile")}
+                </p>
+              </div>
+              <IconButton
+                icon="upload"
+                label={addingFile ? t("uploading") : t("upload")}
+                hint={t("uploadHint")}
                 onClick={() => void handleAddFile()}
-                disabled={!selectedFile || !canManageSources || addingFile}
-              >
-                {addingFile ? t("uploading") : t("upload")}
-              </button>
+                disabled={!selectedFile || !canManageSources}
+                busy={addingFile}
+              />
             </div>
-            {selectedFile && (
-              <p className="admin-file-name" role="status">
-                {t("selected", { name: selectedFile.name })}
-              </p>
-            )}
             {fileOutcome && <AddOutcomeNote outcome={fileOutcome} />}
           </div>
         </section>

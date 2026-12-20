@@ -52,6 +52,39 @@ describe("invite requests configuration", () => {
   });
 });
 
+describe("invite alert targets", () => {
+  const hook =
+    "https://discord.com/api/webhooks/123456789012345678/abc_DEF-123";
+  it("reads an email and a Discord webhook, and none by default", () => {
+    expect(
+      parseInviteRequestsConfig("members:reviewer", "false")?.notify,
+    ).toBeUndefined();
+    expect(
+      parseInviteRequestsConfig(
+        "members:reviewer",
+        "false",
+        undefined,
+        " owner@example.test ",
+        hook,
+      )?.notify,
+    ).toEqual({ email: "owner@example.test", discordWebhook: hook });
+  });
+  it("refuses an address or URL that is not what it claims to be", () => {
+    expect(() =>
+      parseInviteRequestsConfig("members:r", "false", undefined, "nope"),
+    ).toThrow("INVITE_REQUESTS_NOTIFY_EMAIL");
+    for (const url of [
+      "http://discord.com/api/webhooks/1/x",
+      "https://evil.example/api/webhooks/1/x",
+      "https://discord.com.evil.example/api/webhooks/1/x",
+      "https://discord.com/api/webhooks/1/x?redirect=1",
+    ])
+      expect(() =>
+        parseInviteRequestsConfig("members:r", "false", undefined, "", url),
+      ).toThrow("INVITE_REQUESTS_DISCORD_WEBHOOK");
+  });
+});
+
 describe("deploymentConfig", () => {
   it("passes a bootstrap source, so unbuildable published content cannot brick the boot", () => {
     const config = deploymentConfig(noPool, {

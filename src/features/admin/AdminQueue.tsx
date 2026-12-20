@@ -12,6 +12,7 @@ export function AdminQueue({
   refetchQueue,
   queueLoading,
   reviewBusyId,
+  reviewBusyDecision,
   reviewError,
   review,
 }: AdminPanelProps & ReturnType<typeof useAdminController>) {
@@ -78,6 +79,10 @@ export function AdminQueue({
                         disabled={
                           reviewBusyId === submission.id || !canManageSources
                         }
+                        busy={
+                          reviewBusyId === submission.id &&
+                          reviewBusyDecision === "approve"
+                        }
                       />
                       <IconButton
                         icon="close"
@@ -86,6 +91,10 @@ export function AdminQueue({
                         onClick={() => void review(submission.id, "reject")}
                         disabled={
                           reviewBusyId === submission.id || !canManageSources
+                        }
+                        busy={
+                          reviewBusyId === submission.id &&
+                          reviewBusyDecision === "reject"
                         }
                       />
                       {reviewError?.id === submission.id && (

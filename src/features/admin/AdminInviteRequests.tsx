@@ -24,7 +24,12 @@ interface InviteRequest {
   readonly createdAt: string;
   /** Platform's last answer, shown beside the status; Platform keeps the operation itself. */
   readonly platformState:
-    "invited" | "enrolled" | "unsent" | "unknown" | "failed" | null;
+    | "invited"
+    | "enrolled"
+    | "unsent"
+    | "unknown"
+    | "failed"
+    | null;
   readonly platformUsername: string | null;
   readonly platformDetail: string | null;
 }
@@ -131,6 +136,11 @@ function InviteQueue() {
                     key={item.id}
                     item={item}
                     disabled={!online || review.isPending}
+                    busyAction={
+                      review.isPending && review.variables.id === item.id
+                        ? review.variables.action
+                        : undefined
+                    }
                     onReview={(action) =>
                       review.mutate({
                         id: item.id,
@@ -143,23 +153,23 @@ function InviteQueue() {
               </tbody>
             </table>
           </div>
-          {before !== undefined && (
-            <button
-              type="button"
-              className="admin-sync"
-              onClick={() => setCursors(cursors.slice(0, -1))}
-            >
-              {t("invites.newer")}
-            </button>
-          )}
-          {next != null && (
-            <button
-              type="button"
-              className="admin-sync"
-              onClick={() => setCursors([...cursors, next])}
-            >
-              {t("invites.older")}
-            </button>
+          {(before !== undefined || next != null) && (
+            <div className="admin-pager">
+              {before !== undefined && (
+                <IconButton
+                  icon="chevronLeft"
+                  label={t("invites.newer")}
+                  onClick={() => setCursors(cursors.slice(0, -1))}
+                />
+              )}
+              {next != null && (
+                <IconButton
+                  icon="chevronRight"
+                  label={t("invites.older")}
+                  onClick={() => setCursors([...cursors, next])}
+                />
+              )}
+            </div>
           )}
         </>
       )}
@@ -170,10 +180,13 @@ function InviteQueue() {
 function InviteRow({
   item,
   disabled,
+  busyAction,
   onReview,
 }: {
   item: InviteRequest;
   disabled: boolean;
+  /** The action this row is waiting on, which shows a spinner in its own button. */
+  busyAction: ReviewAction | undefined;
   onReview: (action: ReviewAction) => void;
 }) {
   const { t } = useTranslation("admin");
@@ -205,6 +218,7 @@ function InviteRow({
             label={t("invites.approve")}
             hint={t("invites.approveHint")}
             disabled={disabled}
+            busy={busyAction === "approve"}
             onClick={() => onReview("approve")}
           />
         )}
@@ -214,6 +228,7 @@ function InviteRow({
             label={t("invites.retry")}
             hint={t("invites.retryHint")}
             disabled={disabled}
+            busy={busyAction === "approve"}
             onClick={() => onReview("approve")}
           />
         )}
@@ -224,6 +239,7 @@ function InviteRow({
             label={t("invites.resend")}
             hint={t("invites.resendHint")}
             disabled={disabled}
+            busy={busyAction === "resend"}
             onClick={() => onReview("resend")}
           />
         )}
@@ -234,6 +250,7 @@ function InviteRow({
             label={t("invites.decline")}
             hint={t("invites.declineHint")}
             disabled={disabled}
+            busy={busyAction === "decline"}
             onClick={() => onReview("decline")}
           />
         )}

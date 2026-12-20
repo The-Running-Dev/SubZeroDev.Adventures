@@ -4,8 +4,96 @@ Manages the production Adventures stack on the VPS through `modules/app` of SubZ
 the Portainer Git stack (stack 26, project `subzerodev-adventures`), the Cloudflare tunnel route and DNS
 record for `adventures-api.subzerodev.com`, and the GitHub `production` environment (`INFRA_DISPATCH_APP_CLIENT_ID` and `INFRA_DISPATCH_APP_KEY`).
 
-Run everything through `./deploy/tofu.ps1`; it loads credentials from your User-scope environment and the
-stack's values from a private var-file outside the repository.
+Settings changes run in CI: edit `deploy/`, merge to `main`, and approve the plan in the **Settings**
+workflow (see "Settings changes from CI" below). `./deploy/tofu.ps1` stays as the local fallback; it loads
+credentials from your User-scope environment and the stack's secrets from a private var-file outside the
+repository.
+
+## Settings changes from CI
+
+`.github/workflows/settings.yml` runs GitHub-ActionTemplates' `tofu` action. A push to `main` that touches
+`deploy/*.tf`, the lock file or `deploy/production.tfvars.json` (or a manual run) plans. If the plan has
+changes, the run waits on the `infrastructure-approval` environment: read the plan in the run summary,
+approve, and the `apply` job applies that saved plan and nothing else. A plan made stale by another apply is
+refused; run the workflow again. Pull requests and other branches never plan, because the credentials are
+only reachable from `main`.
+
+- A plain setting (anything in the stack's `env`) is a line in `deploy/production.tfvars.json`, changed
+  through a pull request. **The repository is public, so that file is too.** Never put a secret there.
+- A secret (the stack's `secrets`: `DB_PASSWORD`, `OIDC_CLIENT_SECRET`, `MAIL_SMTP_PASSWORD` ...) lives in
+  the `STACK_SECRETS` secret as one JSON object. Change it in your var-file and re-run
+  `./deploy/move-settings-to-ci.ps1 -Apply`, then run the workflow by hand: a secret change has no commit
+  to trigger it.
+- The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
+  masks each value inside `STACK_SECRETS`.
+
+### GitHub access: the Infra dispatch App
+
+OpenTofu writes this repository's `production` environment, its secrets and variables, and the
+`APP_ADVENTURES` variable on `AbsoluteZeroDev/SubZeroDev.Infra`, and `init` reads `modules/app` from that
+private repository. In CI each job mints two one-hour tokens from the Infra dispatch GitHub App (the one
+`container.yml` already uses), one per owner, and passes them as the ephemeral variables `github_token` and
+`infra_github_token`, so a saved plan never holds a token and the apply job brings fresh ones. No personal
+token is involved. Its client ID is the repository variable `INFRA_DISPATCH_APP_CLIENT_ID`; its key is the
+`infrastructure` secret `DISPATCH_APP_PRIVATE_KEY`, the same `.pem` OpenTofu already stores as
+`INFRA_DISPATCH_APP_KEY`. Locally both variables are unset and the providers use `GITHUB_TOKEN`, as before.
+
+The App keeps Actions: read and write, and needs these repository permissions too:
+
+| Permission     | Access         | Used for                                                       |
+| -------------- | -------------- | -------------------------------------------------------------- |
+| Administration | Read and write | creating and updating the `production` environment             |
+| Environments   | Read and write | environment secrets and variables, on both repositories        |
+| Secrets        | Read and write | repository secrets                                             |
+| Variables      | Read and write | repository variables (`DEPLOY_ENABLED`, the dispatch App's ID) |
+| Contents       | Read           | `modules/app` in the Infra repository                          |
+
+It stays installed on `AbsoluteZeroDev/SubZeroDev.Infra` and is also installed on
+`The-Running-Dev/SubZeroDev.Adventures`. An App owned by one account installs on the other only when it is
+set to "Any account"; nobody can mint a token from it without its private key.
+
+**Known cost, chosen by the owner:** the App's key is in the `production` environment of every app that
+deploys through Infra (Adventures, Dashboard, Platform and others). After this change any of those
+environments can mint a token that rewrites this repository's environments, secrets and variables, and
+the Infra repository's, not only start a deploy. A dedicated App would have kept that to this repository.
+
+### Environments and secrets
+
+| Environment               | Admits    | Reviewer | Holds                                        |
+| ------------------------- | --------- | -------- | -------------------------------------------- |
+| `infrastructure`          | `main`    | none     | the secrets below                            |
+| `infrastructure-approval` | `main`    | you      | nothing; it is the approval gate             |
+| `production`              | unchanged | none     | written by OpenTofu; used by `container.yml` |
+
+`production` gets no reviewer, because `container.yml`'s code deploys run in it.
+
+| `infrastructure` secret    | Local source (`tofu.ps1`)              |
+| -------------------------- | -------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                 |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                        |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                     |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                 |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`              |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`             |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`           |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`       |
+| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`        |
+| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names |
+| `STACK_SECRETS`            | the var-file's `secrets` object        |
+
+### Moving over (once)
+
+1. On the Infra dispatch App's settings page, add the permissions above, accept them on the existing
+   installation, and install the App on `The-Running-Dev/SubZeroDev.Adventures`.
+2. `./deploy/move-settings-to-ci.ps1` writes `deploy/production.tfvars.json` from your var-file's `env` and
+   changes nothing on GitHub. Read the file: it will be public.
+3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above. Values
+   go to `gh secret set` on standard input and are never printed.
+4. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
+   no changes.
+
+The OpenTofu version is the action's `tofu-version`. A local run with an older `tofu` may refuse state that
+CI wrote, so keep yours at least that version.
 
 ## First adoption
 
@@ -142,8 +230,9 @@ Intake emails the requester a confirmation link first, and a request reaches the
 that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start
 without it. Put `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SECURE`, `MAIL_SMTP_USER` and
 `MAIL_FROM` in the var-file's `env`, and `MAIL_SMTP_PASSWORD` in its secrets. Platform's identity
-provider already sends through Resend over SMTP from the verified `subzerodev.com` domain; give
-Adventures its own sending key there rather than reusing Keycloak's. A link works for 24 hours, an
+provider already sends through Resend over SMTP from the verified `id-mail.subzerodev.com`
+domain (plain `subzerodev.com` is not verified there); give Adventures its own sending key,
+restricted to that domain, rather than reusing Keycloak's. A link works for 24 hours, an
 unconfirmed request is deleted after that, and one address gets at most one link a day.
 
 For an approved request, choose **Start review** before issuing the invitation. In a Platform

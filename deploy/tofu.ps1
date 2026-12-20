@@ -8,9 +8,12 @@
   TF_VAR_portainer_api_key, TF_VAR_cf_access_client_id, TF_VAR_cf_access_client_secret and
   TF_VAR_dispatch_app_client_id and DISPATCH_APP_KEY_PATH (the dispatch GitHub App's .pem, read
   into TF_VAR_dispatch_app_private_key). GITHUB_TOKEN falls back to `gh auth token`.
-  The stack's own values (`env` and `secrets`) come from a private var-file outside the repository:
+  The stack's secrets come from a private var-file outside the repository:
   $HOME\.subzerodev\adventures.tfvars.json, or the path in ADVENTURES_TFVARS. Write it with
-  scripts/export-stack-env.ps1 from the SubZeroDev.Infra repository.
+  scripts/export-stack-env.ps1 from the SubZeroDev.Infra repository. Its plain values (`env`) come from
+  production.tfvars.json beside this script once that file exists, which is what the Settings workflow
+  applies too; the var-file's own `env`, if any, is then ignored. This script is the local fallback for
+  that workflow (deploy/README.md, "Settings changes from CI").
 .EXAMPLE
   ./deploy/tofu.ps1 plan
   ./deploy/tofu.ps1 apply
@@ -49,7 +52,10 @@ if (-not (Test-Path backend.hcl)) {
 }
 if (-not (Test-Path (Join-Path .terraform 'terraform.tfstate'))) { tofu init '-backend-config=backend.hcl' | Out-Host }
 
-# -var-file applies to the commands that take variables, not to init, state or output.
+# -var-file applies to the commands that take variables, not to init, state or output. A later -var-file wins
+# per variable, so the committed `env` replaces the private file's whole `env` map.
+$varFiles = @("-var-file=$varFile")
+if (Test-Path production.tfvars.json) { $varFiles += '-var-file=production.tfvars.json' }
 $withVars = $TofuArguments -and $TofuArguments[0] -in 'plan', 'apply', 'destroy', 'import', 'refresh', 'console'
-if ($withVars) { tofu $TofuArguments[0] "-var-file=$varFile" @($TofuArguments | Select-Object -Skip 1) } else { tofu @TofuArguments }
+if ($withVars) { tofu $TofuArguments[0] @varFiles @($TofuArguments | Select-Object -Skip 1) } else { tofu @TofuArguments }
 exit $LASTEXITCODE

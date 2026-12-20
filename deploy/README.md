@@ -24,6 +24,21 @@ only reachable from `main`.
   the `STACK_SECRETS` secret as one JSON object. Change it in Portainer, run **Settings Bootstrap** with
   "write" ticked to copy the stack into `STACK_SECRETS` again, then run **Settings** by hand: a secret change
   has no commit to trigger it.
+- **Adding a stack secret** does not mean editing `STACK_SECRETS`: GitHub never shows a secret's value
+  again, so a JSON object can only be replaced whole. A secret listed in `optional_secrets`
+  (`deploy/variables.tf`, wired in `settings.yml`) is its own `infrastructure` secret instead.
+  Today those are `INVITE_REQUESTS_NOTIFY_EMAIL` and `INVITE_REQUESTS_DISCORD_WEBHOOK`. Set one from any
+  machine with `gh`, which asks for the value without echoing it, then run **Settings**:
+
+  ```bash
+  gh secret set INVITE_REQUESTS_DISCORD_WEBHOOK --env infrastructure --repo The-Running-Dev/SubZeroDev.Adventures
+  gh workflow run Settings --repo The-Running-Dev/SubZeroDev.Adventures
+  ```
+
+  The same form is in the repository's Settings, Environments, `infrastructure`, "Add environment
+  secret". Never pass the value as a workflow input: a manual run's inputs are shown in the run, and the
+  repository is public. A new name needs one line in `optional_secrets`' wiring in `settings.yml`.
+
 - The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
   masks each value inside `STACK_SECRETS`.
 
@@ -263,8 +278,8 @@ unconfirmed request is deleted after that, and one address gets at most one link
 
 The owner hears about waiting requests by email and Discord, and the Admin link carries a count. Set
 `INVITE_REQUESTS_NOTIFY_EMAIL` (needs the mail settings above) and `INVITE_REQUESTS_DISCORD_WEBHOOK`
-in the stack's **secrets**, not the committed settings file: the first is the owner's address and the
-second lets anyone post to the channel. Either may be left out. A notice goes out when a request
+as `infrastructure` secrets (see "Adding a stack secret"), not in the committed settings file: the first
+is the owner's address and the second lets anyone post to the channel. Either may be left out. A notice goes out when a request
 confirms, at most one an hour, and the maintenance tick sends what that hour held back; none while the
 queue is empty. It links to `/?admin#invite-requests` and never names the requester.
 

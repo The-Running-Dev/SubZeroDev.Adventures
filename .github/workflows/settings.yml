@@ -85,6 +85,9 @@ jobs:
           TF_VAR_dispatch_app_client_id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
           TF_VAR_dispatch_app_private_key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           TF_VAR_secrets: ${{ secrets.STACK_SECRETS }}
+          # Secrets that are their own `infrastructure` secrets (deploy/README.md, "Adding a stack secret").
+          # An unset one is an empty string, which main.tf leaves out. GitHub masks each value in the logs.
+          TF_VAR_optional_secrets: ${{ format('{{"INVITE_REQUESTS_NOTIFY_EMAIL":{0},"INVITE_REQUESTS_DISCORD_WEBHOOK":{1}}}', toJSON(secrets.INVITE_REQUESTS_NOTIFY_EMAIL), toJSON(secrets.INVITE_REQUESTS_DISCORD_WEBHOOK)) }}
           TF_VAR_github_token: ${{ steps.adventures.outputs.token }}
           TF_VAR_infra_github_token: ${{ steps.infra.outputs.token }}
       # Encrypted with the state passphrase (main.tf's `encryption` block): unreadable without it.

@@ -126,10 +126,12 @@ module "app" {
   # DISCUSSIONS_*, BACKUP_RETENTION_DAYS ...
   env = var.env
 
+  # INVITE_REQUESTS_NOTIFY_EMAIL and INVITE_REQUESTS_DISCORD_WEBHOOK come in through `optional_secrets`: each is its
+  # own `infrastructure` secret (settings.yml), so adding one never means rewriting STACK_SECRETS.
   # DB_PASSWORD (must stay what the adventures-db volume holds), GITHUB_CLIENT_SECRET, OIDC_CLIENT_SECRET,
   # DISCUSSIONS_TOKEN, CONTENT_REFRESH_SECRET. PLATFORM_INVITES_SECRET is not among them: it is Platform's
   # `invite_api_secret`, read from its state so nobody copies it by hand, and it wins over a copy in the var-file.
-  secrets = merge(var.secrets, {
+  secrets = merge(var.secrets, { for name, value in var.optional_secrets : name => value if value != "" }, {
     PLATFORM_INVITES_SECRET = data.terraform_remote_state.identity.outputs.invite_api_secret
   })
 

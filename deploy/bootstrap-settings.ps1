@@ -3,9 +3,8 @@
 .SYNOPSIS
   One-time setup for the Settings workflow, run by .github/workflows/settings-bootstrap.yml, never locally.
 .DESCRIPTION
-  -Step Environments creates the `infrastructure` and `infrastructure-approval` environments (both admit only
-  main; the approval one requires REVIEWER_ID) and copies the Infra dispatch App's key from the `production`
-  environment into `infrastructure` as DISPATCH_APP_PRIVATE_KEY.
+  -Step Environments creates the `infrastructure` environment (admits only main) and copies the Infra
+  dispatch App's key from the `production` environment into it as DISPATCH_APP_PRIVATE_KEY.
 
   -Step Stack reads the running Portainer stack 26, the same source the private var-file was first written
   from (Infra's tools/Export-StackEnv.ps1), and splits it. A name in $PlainNames goes to
@@ -34,7 +33,6 @@ function Set-Secret([string]$name, [string]$value) {
 }
 
 if ($Step -eq 'Environments') {
-  $reviewer = [int64](Get-Required 'REVIEWER_ID')
   $key = Get-Required 'APP_PRIVATE_KEY'
 
   function Invoke-GitHub([string]$method, [string]$path, $body) {
@@ -52,14 +50,8 @@ if ($Step -eq 'Environments') {
   $mainOnly = @{ protected_branches = $false; custom_branch_policies = $true }
   Invoke-GitHub PUT 'environments/infrastructure' @{ deployment_branch_policy = $mainOnly }
   Set-MainOnly 'infrastructure'
-  Invoke-GitHub PUT 'environments/infrastructure-approval' @{
-    deployment_branch_policy = $mainOnly
-    prevent_self_review      = $false # the owner pushes and approves
-    reviewers                = @(@{ type = 'User'; id = $reviewer })
-  }
-  Set-MainOnly 'infrastructure-approval'
   Set-Secret 'DISPATCH_APP_PRIVATE_KEY' $key
-  "Environments ready: infrastructure (main only) and infrastructure-approval (main only, reviewer $reviewer)." |
+  'Environment ready: infrastructure (main only).' |
     Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
   'DISPATCH_APP_PRIVATE_KEY copied into infrastructure.' | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
   exit 0

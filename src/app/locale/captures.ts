@@ -54,7 +54,7 @@ export const capturesEn = {
     sessionId: "Session id",
     consent:
       "The session's owner reported this problem and agreed to a capture.",
-    submit: "Capture session",
+    submit: "Capture",
     capturing: "Capturing…",
     captured: "Captured {{id}}.",
   },
@@ -132,7 +132,7 @@ export const capturesBg: typeof capturesEn = {
     sessionId: "Идентификатор на играта",
     consent:
       "Собственикът на играта е докладвал проблема и е съгласен със записа.",
-    submit: "Запиши играта",
+    submit: "Запиши",
     capturing: "Записване…",
     captured: "Записано: {{id}}.",
   },

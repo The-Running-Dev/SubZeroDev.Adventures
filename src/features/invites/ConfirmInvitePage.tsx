@@ -69,15 +69,16 @@ export default function ConfirmInvitePage() {
       ) : outcome === "confirmed" ? (
         <p role="status">{t("inviteConfirmed")}</p>
       ) : outcome === "invalid" ? (
-        <>
-          <p role="alert">{t("inviteConfirmInvalid")}</p>
+        <p role="alert">{t("inviteConfirmInvalid")}</p>
+      ) : (
+        <p role="alert">{t("inviteConfirmFailed")}</p>
+      )}
+      <div className="invite-actions">
+        {outcome === "invalid" ? (
           <Link to="/request-invite" className="cabinet-button">
             {t("requestInvite")}
           </Link>
-        </>
-      ) : (
-        <>
-          <p role="alert">{t("inviteConfirmFailed")}</p>
+        ) : outcome === "failed" ? (
           <button
             type="button"
             className="cabinet-button"
@@ -85,11 +86,11 @@ export default function ConfirmInvitePage() {
           >
             {t("inviteConfirmRetry")}
           </button>
-        </>
-      )}
-      <Link to="/" className="cabinet-button quiet">
-        {t("inviteKeepPlaying")}
-      </Link>
+        ) : null}
+        <Link to="/" className="cabinet-button quiet">
+          {t("inviteBackToLibrary")}
+        </Link>
+      </div>
     </section>
   );
 }

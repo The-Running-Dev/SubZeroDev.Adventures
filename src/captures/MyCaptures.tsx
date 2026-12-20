@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { IconButton } from "../components/IconButton";
 import { ResourceState } from "../components/ResourceState";
 import { useLocale } from "../app/locale/useLocale";
 import { CaptureError } from "./CaptureError";
@@ -197,23 +198,20 @@ export function RowActions({
   const { t } = useTranslation("captures");
   const busy = busyId === id;
   return (
-    <>
-      <button
-        type="button"
-        className="admin-sync admin-row-action"
+    <div className="admin-actions">
+      <IconButton
+        icon="download"
+        label={t("list.download")}
         disabled={!online || busy}
         onClick={() => void onDownload(id)}
-      >
-        {t("list.download")}
-      </button>
-      <button
-        type="button"
-        className="admin-remove admin-row-action"
+      />
+      <IconButton
+        icon="trash"
+        tone="danger"
+        label={t("list.delete")}
         disabled={!online || busy}
         onClick={() => void onDelete(id)}
-      >
-        {t("list.delete")}
-      </button>
-    </>
+      />
+    </div>
   );
 }

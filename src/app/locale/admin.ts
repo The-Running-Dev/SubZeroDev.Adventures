@@ -1,7 +1,7 @@
 export const adminEn = {
   invites: {
     title: "Invite requests",
-    note: "Start a review before issuing an invitation in the Platform CLI. Record its operation ID and mark the email as accepted once Platform confirms it accepted the email for sending.",
+    note: "Four steps per request: start the review to claim it, issue the invitation in the Platform CLI, save the operation ID the CLI prints, then mark the email accepted once Platform confirms it took the email for sending.",
     empty: "No invite requests on this page.",
     email: "Email",
     requested: "Requested",
@@ -9,9 +9,16 @@ export const adminEn = {
     operation: "Platform operation ID",
     operationFor: "Platform operation ID for {{email}}",
     start: "Start review",
-    record: "Record operation",
+    startHint:
+      "Start review: claim this request before issuing the invitation in the Platform CLI, so no one else handles it too.",
+    record: "Save operation ID",
+    recordHint:
+      "Save the operation ID the Platform CLI printed when you issued the invitation.",
     accept: "Mark email accepted",
+    acceptHint:
+      "Mark email accepted: Platform confirmed it took the invitation email for sending.",
     close: "Close request",
+    closeHint: "Close request: stop here without sending an invitation.",
     newer: "Newer requests",
     older: "Older requests",
     conflict:
@@ -106,7 +113,7 @@ export const adminEn = {
 export const adminBg = {
   invites: {
     title: "Заявки за покани",
-    note: "Започни прегледа, преди да издадеш покана чрез Platform CLI. Запиши идентификатора на операцията. Отбележи, че имейлът е приет, след като Platform потвърди приемането му за изпращане.",
+    note: "Четири стъпки за всяка заявка: започни прегледа, за да я поемеш, издай поканата чрез Platform CLI, запази идентификатора на операцията, който CLI показва, и отбележи имейла като приет, след като Platform потвърди приемането му за изпращане.",
     empty: "На тази страница няма заявки за покани.",
     email: "Имейл",
     requested: "Подадена на",
@@ -114,9 +121,16 @@ export const adminBg = {
     operation: "Идентификатор на операцията в Platform",
     operationFor: "Идентификатор на операцията в Platform за {{email}}",
     start: "Започни преглед",
-    record: "Запиши операцията",
+    startHint:
+      "Започни преглед: поеми заявката, преди да издадеш поканата чрез Platform CLI, за да не я обработва и някой друг.",
+    record: "Запази идентификатора",
+    recordHint:
+      "Запази идентификатора на операцията, който Platform CLI показа при издаването на поканата.",
     accept: "Отбележи приет имейл",
+    acceptHint:
+      "Отбележи приет имейл: Platform потвърди, че е приела имейла с поканата за изпращане.",
     close: "Затвори заявката",
+    closeHint: "Затвори заявката: спри, без да изпращаш покана.",
     newer: "По-нови заявки",
     older: "По-стари заявки",
     conflict:

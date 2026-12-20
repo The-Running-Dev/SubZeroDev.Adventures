@@ -64,7 +64,9 @@ function AdminCaptureList({ apiUrl }: { apiUrl: string }) {
               <th scope="col">{t("list.trigger")}</th>
               <th scope="col">{t("list.created")}</th>
               <th scope="col">{t("list.expires")}</th>
-              <th scope="col">{t("list.actions")}</th>
+              <th scope="col">
+                <span className="visually-hidden">{t("list.actions")}</span>
+              </th>
             </tr>
           </thead>
           <tbody>

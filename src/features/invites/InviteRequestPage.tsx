@@ -43,6 +43,14 @@ export default function InviteRequestPage() {
     }
   }
 
+  const showForm =
+    !received &&
+    online &&
+    !loading &&
+    !accountError &&
+    identity.kind !== "member" &&
+    identity.inviteRequestsEnabled;
+
   return (
     <section className="archive invite-request" aria-labelledby="invite-title">
       <div className="archive-heading">
@@ -58,8 +66,9 @@ export default function InviteRequestPage() {
         <ResourceState state="error" error={accountError} />
       ) : identity.kind === "member" ? (
         <p>{t("inviteAlreadyMember")}</p>
-      ) : identity.inviteRequestsEnabled ? (
+      ) : showForm ? (
         <form
+          id="invite-form"
           className="invite-form"
           onSubmit={(event) => {
             event.preventDefault();
@@ -79,21 +88,28 @@ export default function InviteRequestPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
-          <button
-            type="submit"
-            className="cabinet-button primary"
-            disabled={busy || !email.trim()}
-          >
-            {t(busy ? "inviteSending" : "inviteSubmit")}
-          </button>
           {error && <p role="alert">{t(error)}</p>}
         </form>
       ) : (
         <p>{t("inviteUnavailable")}</p>
       )}
-      <Link to="/" className="cabinet-button quiet">
-        {t("inviteKeepPlaying")}
-      </Link>
+      <div className="invite-actions">
+        {showForm && (
+          // Outside the form so it can share a row with the way back; `form` keeps
+          // it the form's submit button, Enter in the email field included.
+          <button
+            type="submit"
+            form="invite-form"
+            className="cabinet-button primary"
+            disabled={busy || !email.trim()}
+          >
+            {t(busy ? "inviteSending" : "inviteSubmit")}
+          </button>
+        )}
+        <Link to="/" className="cabinet-button quiet">
+          {t("inviteBackToLibrary")}
+        </Link>
+      </div>
     </section>
   );
 }

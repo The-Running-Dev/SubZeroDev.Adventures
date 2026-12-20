@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { IconButton } from "../../components/IconButton";
 import { ResourceState } from "../../components/ResourceState";
 import type { AdminPanelProps } from "./types";
 import type { useAdminController } from "./useAdminController";
@@ -38,7 +39,9 @@ export function AdminQueue({
                   <th scope="col">{t("author")}</th>
                   <th scope="col">{t("campaigns")}</th>
                   <th scope="col">{t("issue")}</th>
-                  <th scope="col">{t("actions")}</th>
+                  <th scope="col">
+                    <span className="visually-hidden">{t("actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -67,27 +70,24 @@ export function AdminQueue({
                         "—"
                       )}
                     </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="admin-sync admin-row-action"
+                    <td className="admin-actions">
+                      <IconButton
+                        icon="check"
+                        label={t("approve")}
                         onClick={() => void review(submission.id, "approve")}
                         disabled={
                           reviewBusyId === submission.id || !canManageSources
                         }
-                      >
-                        {t("approve")}
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-remove admin-row-action"
+                      />
+                      <IconButton
+                        icon="close"
+                        tone="danger"
+                        label={t("reject")}
                         onClick={() => void review(submission.id, "reject")}
                         disabled={
                           reviewBusyId === submission.id || !canManageSources
                         }
-                      >
-                        {t("reject")}
-                      </button>
+                      />
                       {reviewError?.id === submission.id && (
                         <ResourceState
                           state="error"

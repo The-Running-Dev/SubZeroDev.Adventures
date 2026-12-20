@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { IconButton } from "../../components/IconButton";
 import { ResourceState } from "../../components/ResourceState";
 import type { AdminPanelProps } from "./types";
 import type { useAdminController } from "./useAdminController";
@@ -55,7 +56,9 @@ export function AdminSources({
                   <th scope="col">{t("lastError")}</th>
                   <th scope="col">{t("campaigns")}</th>
                   <th scope="col">{t("extensions")}</th>
-                  <th scope="col">{t("actions")}</th>
+                  <th scope="col">
+                    <span className="visually-hidden">{t("actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -88,30 +91,29 @@ export function AdminSources({
                     </td>
                     <td>{source.campaignCount ?? "—"}</td>
                     <td>{source.extensionCount ?? "—"}</td>
-                    <td>
+                    <td className="admin-actions">
                       {!source.lastError && (
-                        <button
-                          type="button"
-                          className="admin-sync admin-row-action"
+                        <IconButton
+                          icon="sync"
+                          label={t("sync")}
                           onClick={onSync}
                           disabled={syncing || !online}
-                        >
-                          {t("sync")}
-                        </button>
+                        />
                       )}
                       {source.removable && (
-                        <button
-                          type="button"
-                          className="admin-remove admin-row-action"
+                        <IconButton
+                          icon="trash"
+                          tone="danger"
+                          label={
+                            removingId === source.id
+                              ? t("removing")
+                              : t("remove")
+                          }
                           onClick={() => void handleRemove(source.id)}
                           disabled={
                             removingId === source.id || !canManageSources
                           }
-                        >
-                          {removingId === source.id
-                            ? t("removing")
-                            : t("remove")}
-                        </button>
+                        />
                       )}
                       {removeError?.id === source.id && (
                         <ResourceState

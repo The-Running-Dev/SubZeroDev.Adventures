@@ -57,3 +57,21 @@ variable "secrets" {
     error_message = "secrets needs DB_PASSWORD (it must match the adventures-db volume) and OIDC_CLIENT_SECRET."
   }
 }
+
+# One-hour GitHub App tokens from the Settings workflow, one per owner. Ephemeral, so a saved plan does not
+# keep them and the apply job passes its own fresh ones. Unset (tofu.ps1), both providers use GITHUB_TOKEN.
+variable "github_token" {
+  description = "Token for The-Running-Dev's repositories (this one): its environments, secrets and variables."
+  type        = string
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "infra_github_token" {
+  description = "Token for AbsoluteZeroDev/SubZeroDev.Infra: the app record variable."
+  type        = string
+  default     = null
+  sensitive   = true
+  ephemeral   = true
+}

@@ -343,6 +343,37 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-19 — Settings deploys run in CI, behind an approval
+
+Context: `deploy/` (OpenTofu) owns the stack's settings and secrets, the tunnel and DNS, and the
+`production` environment, but only `deploy/tofu.ps1` on the owner's PC could apply it. CI deployed code and
+nothing else, so every settings change needed that PC.
+
+Chosen, by the owner: `.github/workflows/settings.yml` plans on a push to `main` that touches `deploy/`, and
+applies the saved plan only after the owner approves the `infrastructure-approval` environment. The
+credentials are `infrastructure` environment secrets, which admit only `main`; the stack's secrets are one
+`STACK_SECRETS` JSON object. The run is GitHub-ActionTemplates' `tofu` action, and its GitHub writes use
+one-hour tokens from the Infra dispatch GitHub App (one per owner, passed as ephemeral variables so a
+saved plan keeps none), not a personal token. The owner chose that App over a dedicated one. Plain settings move to a committed `deploy/production.tfvars.json`, so a
+settings change is a reviewed diff. State stays in R2. `tofu.ps1` stays as the local fallback and reads the
+same committed file. `deploy/move-settings-to-ci.ps1` sets it all up once.
+
+Known cost: this repository now holds the Portainer, Cloudflare and R2 credentials, which `container.yml`'s
+D38 note kept in Infra alone. Anyone who can push to `main` and approve the gate can change production's
+DNS and stack. Today that is only the owner. The repository is public, so the settings file and the plan
+logs are too; secrets stay sensitive in the plan and the `tofu` action masks each stack secret.
+
+The dispatch App gains Administration, Environments, Secrets and Variables write and Contents read, and an
+installation here, so every app environment that holds its key can now rewrite this repository's and Infra's
+settings, not only start a deploy.
+
+Rejected: a personal token for the GitHub provider (the owner declined it); a dedicated settings App (the
+owner chose to extend the dispatch App instead); reusing `subzerodev-releases`; putting a reviewer on `production` (it would gate every code deploy in `container.yml`); planning
+on pull requests (a branch would need the credentials); one approval-gated job that plans and applies (the
+approval would come before anyone saw the plan).
+
+Reversibility: cheap. Delete the workflow and the two environments; `tofu.ps1` still works.
+
 #### 2026-12-09 — Session checkpoints persist in Postgres; the engine's world-graph-mvp is the D13 slice
 
 Context: engine contract 20 §7.2 says a session record's `checkpoints` are history. Only a

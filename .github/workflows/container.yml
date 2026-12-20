@@ -3,9 +3,10 @@ name: Container
 # Builds, smoke-tests and publishes the API and frontend images to GHCR through the shared
 # container workflow. Pull requests build and smoke-test both images and push nothing.
 #
-# Deploys go through the Infra repository's deploy workflow (D38). The Portainer credentials live only
-# there; this repository holds INFRA_DISPATCH_APP_CLIENT_ID and INFRA_DISPATCH_APP_KEY (production environment), which can start that
-# workflow and nothing else. deploy/ (OpenTofu) writes the token and the stack's configuration. The
+# Deploys go through the Infra repository's deploy workflow (D38). This job holds only
+# INFRA_DISPATCH_APP_CLIENT_ID and INFRA_DISPATCH_APP_KEY (production environment), which can start that
+# workflow and nothing else. deploy/ (OpenTofu) writes the token and the stack's configuration; settings.yml
+# applies it, with its own credentials in the separate `infrastructure` environment. The
 # deployed image is the API, pinned by digest; its /readyz reports the commit, which the deploy waits for.
 # The frontend rides :latest and is pulled by the same redeploy.
 #

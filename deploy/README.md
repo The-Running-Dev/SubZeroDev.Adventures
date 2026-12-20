@@ -235,6 +235,12 @@ matching the reviewer's provider. Set `INVITE_REQUESTS_PROXY_CIDR` to the subnet
 uses forwarded caller addresses only from this network. Confirm the API route goes through the
 Platform edge before enabling intake.
 
+**Approve** in the queue invites the person through Platform's invitation service: Platform creates
+the member account and emails the passkey setup link, and the request moves to **Invited** by itself.
+It needs `PLATFORM_INVITES_URL` (the service's address on the network the API shares with it) and
+`PLATFORM_INVITES_SECRET` (the service's caller secret, a stack secret). Without them the queue still
+lists requests and **Decline** still works, but **Approve** answers that it isn't connected.
+
 Intake emails the requester a confirmation link first, and a request reaches the queue only once
 that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start
 without it. Put `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT`, `MAIL_SMTP_SECURE`, `MAIL_SMTP_USER` and

@@ -2219,6 +2219,16 @@
   margin: 0 0 2rem;
 }
 
+/* Platform's word on an invitation, under its status in the invite queue. */
+.admin-cell-note {
+  color: var(--muted);
+  display: block;
+  font-size: 0.85em;
+  line-height: 1.4;
+  margin-top: 0.25rem;
+  max-width: 28ch;
+}
+
 .admin-block {
   background: var(--surface-sunken);
   border: 2px solid var(--rule-strong);

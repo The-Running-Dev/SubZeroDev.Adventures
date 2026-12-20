@@ -12,6 +12,7 @@ import { loadDiscussionForum } from "./discussions/registry.js";
 import { migrateOnStart } from "./migrate-on-start.js";
 import { sweepExpiredCaptures, sweepExpiredSessions } from "./maintenance.js";
 import { sweepExpiredInviteRequests } from "./invite-requests.js";
+import { parsePlatformInvites } from "./invites/platform.js";
 import { loadMailer } from "./mail/registry.js";
 
 const port = Number(process.env.PORT ?? 8787);
@@ -65,9 +66,16 @@ if (parsedInviteRequests?.intakeEnabled && !mailer) {
     "MAIL_SMTP_HOST and MAIL_FROM are required when invite intake is enabled",
   );
 }
+// PLATFORM_INVITES_* (invites/platform.ts): Approve in the invite queue invites the member
+// through Platform. Unset leaves the queue readable and Approve answering 503.
+const platformInviteService = parsePlatformInvites(
+  process.env.PLATFORM_INVITES_URL,
+  process.env.PLATFORM_INVITES_SECRET,
+);
 const inviteRequests = parsedInviteRequests && {
   ...parsedInviteRequests,
   mailer,
+  platform: platformInviteService,
 };
 if (
   process.env.NODE_ENV === "production" &&

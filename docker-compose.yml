@@ -144,6 +144,10 @@ x-adventures-api-common: &adventures-api-common
     INVITE_REQUESTS_OWNER: "${INVITE_REQUESTS_OWNER:-}"
     INVITE_REQUESTS_ENABLED: "${INVITE_REQUESTS_ENABLED:-false}"
     INVITE_REQUESTS_PROXY_CIDR: "${INVITE_REQUESTS_PROXY_CIDR:-}"
+    # Platform's invitation service, which Approve in the invite queue calls
+    # (server/src/invites/platform.ts). Both or neither; unset leaves Approve answering 503.
+    PLATFORM_INVITES_URL: "${PLATFORM_INVITES_URL:-}"
+    PLATFORM_INVITES_SECRET: "${PLATFORM_INVITES_SECRET:-}"
     # Outbound mail for invite-request confirmation links (server/src/mail/registry.ts).
     MAIL_SMTP_HOST: "${MAIL_SMTP_HOST:-}"
     MAIL_SMTP_PORT: "${MAIL_SMTP_PORT:-}"

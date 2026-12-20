@@ -1,9 +1,9 @@
-name: Settings bootstrap
+name: Settings Bootstrap
 
 # One-time setup for settings.yml, entirely in CI (deploy/README.md, "Moving over (once)"):
 #
-# - environments: creates `infrastructure` and `infrastructure-approval` (main only; whoever runs this is the
-#   approval reviewer) and copies the Infra dispatch App's key from `production` into `infrastructure`.
+# - environments: creates `infrastructure` (main only) and copies the Infra dispatch App's key from
+#   `production` into it.
 # - stack: reads the running Portainer stack and splits it into deploy/production.tfvars.json (plain, public)
 #   and the STACK_SECRETS secret. Without "write" it lists names only. With it, it stores STACK_SECRETS and
 #   pushes the settings file to the `settings-bootstrap` branch for a pull request; that merge runs the first
@@ -49,7 +49,6 @@ jobs:
         run: ./deploy/bootstrap-settings.ps1 -Step Environments
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          REVIEWER_ID: ${{ github.actor_id }}
           APP_PRIVATE_KEY: ${{ secrets.INFRA_DISPATCH_APP_KEY }}
 
   stack:

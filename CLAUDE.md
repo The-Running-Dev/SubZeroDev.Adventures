@@ -343,7 +343,29 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-20 — Settings apply on merge; the approval environment is removed
+
+Context: the 2026-12-19 entry below put a manual approval between plan and apply, through the
+`infrastructure-approval` environment with the owner as its reviewer. The owner found it unnecessary.
+
+Chosen, by the owner: `.github/workflows/settings.yml` has no `Approve` job. When the plan has changes,
+`Apply` runs the saved plan straight away, so merging to `main` is the approval and the pull request is where
+a settings change is reviewed. Settings Bootstrap no longer creates `infrastructure-approval` or names a
+reviewer. Environment names stay as they are. GitHub-ActionTemplates' shared `settings.yml` and
+`settings-bootstrap.yml` drop the gate the same way (ActionTemplates PR 78).
+
+Known cost: anyone who can push to `main`, or run **Settings** by hand, applies a settings change with
+nothing after it. Today that is only the owner. A plan nobody expected, such as a first plan after the
+bootstrap that is not empty, is applied rather than held.
+
+Not done here: deleting the live `infrastructure-approval` environment. It goes once this change is on
+`main`, since a run of the old workflow still waits on it.
+
+Reversibility: cheap. Restore the `Approve` job and the environment with a reviewer.
+
 #### 2026-12-19 — Settings deploys run in CI, behind an approval
+
+Superseded in part on 2026-12-20 (above): apply no longer waits for an approval.
 
 Context: `deploy/` (OpenTofu) owns the stack's settings and secrets, the tunnel and DNS, and the
 `production` environment, but only `deploy/tofu.ps1` on the owner's PC could apply it. CI deployed code and

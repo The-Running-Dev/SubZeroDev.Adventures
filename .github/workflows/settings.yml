@@ -3,9 +3,9 @@ name: Settings
 # Applies deploy/ (OpenTofu): the Portainer stack's settings and secrets, the Cloudflare tunnel and DNS, and
 # the GitHub `production` environment. Code deploys stay in container.yml; this is for everything else.
 #
-# Plan runs on every push to main that touches what deploy/ reads, and on demand. Apply runs that same saved
-# plan, and only after a reviewer approves the `infrastructure-approval` environment. Nothing here runs on a
-# pull request or another branch: the credentials are `infrastructure` environment secrets, and that
+# Plan runs on every push to main that touches what deploy/ reads, and on demand. When the plan has changes,
+# Apply runs that same saved plan straight away: merging to main is the approval, so the pull request review
+# is where a settings change is approved. Nothing here runs on a pull request or another branch: the credentials are `infrastructure` environment secrets, and that
 # environment admits only main. deploy/README.md, "Settings changes from CI", lists them.
 #
 # GitHub writes (this repository's environments, secrets and variables, and the app record on the Infra
@@ -95,20 +95,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  approve:
-    name: Approve
-    needs: plan
-    if: needs.plan.outputs.changes == 'true'
-    runs-on: ubuntu-latest
-    # Holds no secrets; it exists for its required reviewer. Read the plan in the run summary, then approve.
-    environment: infrastructure-approval
-    permissions: {}
-    steps:
-      - run: echo "Plan approved."
-
   apply:
     name: Apply
-    needs: [plan, approve]
+    needs: plan
+    if: needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: infrastructure
@@ -118,7 +108,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      # Fresh tokens: the plan job's may have expired while the run waited for approval.
+      # Fresh tokens: each job mints its own, and the plan job's are revoked when it ends.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: adventures
         with:
@@ -137,7 +127,7 @@ jobs:
         with:
           name: settings-plan
           path: deploy
-      # Applies exactly what was approved. If the state moved since the plan, tofu refuses it as stale; run
+      # Applies exactly the saved plan. If the state moved since the plan, tofu refuses it as stale; run
       # the workflow again for a fresh plan.
       - uses: The-Running-Dev/GitHub-ActionTemplates/actions/tofu@08173a5ef47f94c46b68d89b5f8cd08c3fd1aac9 # PR 75, until v2.8.0
         with:

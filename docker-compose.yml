@@ -261,6 +261,7 @@ services:
       - adventures-internal
       - edge
       - adventures-edge-upstream
+      - identity-invites
     depends_on:
       db:
         condition: service_healthy
@@ -279,5 +280,10 @@ networks:
   # stack, `internal` there; see the operator prerequisites above. While `api` is attached,
   # that stack cannot remove it: take `api` off it first.
   adventures-edge-upstream:
+    external: true
+  # Platform's invitation service (PLATFORM_INVITES_URL), which Approve in the invite queue
+  # calls. Created by Platform's `identity-provider` stack, `internal` there, so it must exist
+  # before this stack deploys.
+  identity-invites:
     external: true
   adventures-internal:

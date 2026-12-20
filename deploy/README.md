@@ -239,7 +239,18 @@ Platform edge before enabling intake.
 the member account and emails the passkey setup link, and the request moves to **Invited** by itself.
 It needs `PLATFORM_INVITES_URL` (the service's address on the network the API shares with it) and
 `PLATFORM_INVITES_SECRET` (the service's caller secret, a stack secret). Without them the queue still
-lists requests and **Decline** still works, but **Approve** answers that it isn't connected.
+lists requests and **Decline** still works, but **Approve** answers that it isn't connected. Setting
+one without the other fails the API's start.
+
+`api` joins `identity-invites`, an external network Platform's `identity-provider` stack creates, and
+`production.tfvars.json` sets `PLATFORM_INVITES_URL=http://identity-invites:8080`. The secret is not
+copied by hand: OpenTofu reads `invite_api_secret` from Platform's `identity-provider` state
+(`data.terraform_remote_state.identity`, same bucket, R2 keys and state passphrase) and sets it as
+`PLATFORM_INVITES_SECRET`, so it is never in the public settings file or `STACK_SECRETS`. A deploy fails
+while the network is missing and the plan fails while Platform's state has no such output, so apply
+Platform's `identity-provider` stack with its invitation service first (its README, "The invitation
+service"); then merge the change that joins the network and sets the URL. Its **Settings** run applies the
+secret with the rest. If Platform rotates the secret, run **Settings** by hand.
 
 Intake emails the requester a confirmation link first, and a request reaches the queue only once
 that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start

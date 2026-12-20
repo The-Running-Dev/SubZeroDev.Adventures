@@ -40,6 +40,30 @@ terraform {
       method   = method.aes_gcm.main
       enforced = true
     }
+    # Platform's identity-provider state is encrypted with the same passphrase; reading its outputs needs it.
+    remote_state_data_sources {
+      default {
+        method = method.aes_gcm.main
+      }
+    }
+  }
+}
+
+# Platform's identity-provider root (SubZeroDev.Platform, deploy/identity-provider), read for its outputs. Same
+# bucket and R2 keys as this root's own state. Apply Platform first: its `invite_api_secret` output must exist.
+data "terraform_remote_state" "identity" {
+  backend = "s3"
+  config = {
+    bucket                      = "subzerodev-tofu-state"
+    key                         = "apps/subzerodev-platform-identity-provider.tfstate"
+    region                      = "auto"
+    endpoints                   = { s3 = "https://${var.r2_account_id}.r2.cloudflarestorage.com" }
+    use_path_style              = true
+    skip_credentials_validation = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_s3_checksum            = true
   }
 }
 
@@ -103,8 +127,11 @@ module "app" {
   env = var.env
 
   # DB_PASSWORD (must stay what the adventures-db volume holds), GITHUB_CLIENT_SECRET, OIDC_CLIENT_SECRET,
-  # DISCUSSIONS_TOKEN, CONTENT_REFRESH_SECRET.
-  secrets = var.secrets
+  # DISCUSSIONS_TOKEN, CONTENT_REFRESH_SECRET. PLATFORM_INVITES_SECRET is not among them: it is Platform's
+  # `invite_api_secret`, read from its state so nobody copies it by hand, and it wins over a copy in the var-file.
+  secrets = merge(var.secrets, {
+    PLATFORM_INVITES_SECRET = data.terraform_remote_state.identity.outputs.invite_api_secret
+  })
 
   # The deletion ledger's database password, created once. adventures-ledger starts empty with it.
   generated     = ["LEDGER_DB_PASSWORD"]

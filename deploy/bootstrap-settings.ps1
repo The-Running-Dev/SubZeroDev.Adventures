@@ -65,8 +65,9 @@ $PlainNames = @(
   'MAIL_SMTP_USER', 'OIDC_CLIENT_ID', 'OIDC_ISSUER_URL', 'OIDC_PROVIDER_NAME', 'OIDC_SCOPES', 'PREVIEW_ORIGINS',
   'SESSION_CACHE_LIMIT', 'SITE_URL'
 )
-# Owned elsewhere: the image (deploys), the tunnel token and the generated ledger password (OpenTofu).
-$Skip = @('ADVENTURES_API_IMAGE', 'TUNNEL_TOKEN', 'LEDGER_DB_PASSWORD')
+# Owned elsewhere: the image (deploys), the tunnel token and the generated ledger password (OpenTofu), and the
+# invitation service's secret, which OpenTofu reads from Platform's state.
+$Skip = @('ADVENTURES_API_IMAGE', 'TUNNEL_TOKEN', 'LEDGER_DB_PASSWORD', 'PLATFORM_INVITES_SECRET')
 
 $headers = @{
   'X-API-Key'               = Get-Required 'PORTAINER_API_KEY'

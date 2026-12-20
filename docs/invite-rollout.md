@@ -21,6 +21,9 @@ steps through real Keycloak and shows what arrives in the inbox.
 - Use a disposable address and a mail catcher in the isolated pilot. The owner will use a
   separate email alias they control for an authorised pilot with real delivery.
 
+- Alerts (decided 2026-12-20): the owner is told when requests wait, by email and Discord, at most one
+  notice an hour, and the Admin link shows a count. See `deploy/README.md` for the two settings.
+
 Reuse [Platform G3's shipped identity slices](https://github.com/The-Running-Dev/SubZeroDev.Platform/blob/main/design/g3/30-slices.md#identity-provider-reliability-s15s20)
 for invitation durability, resend, expiry and recovery. Platform G5 covers catalogue visibility
 and version selection. It has no dependency on this rollout.

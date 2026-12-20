@@ -11,7 +11,7 @@ const identity: Identity = {
   signInProvider: "oidc",
 };
 
-function renderPanel(isAdmin: boolean): void {
+function renderPanel(isAdmin: boolean, pendingInvites?: number): void {
   render(
     <AccountPanel
       apiUrl="https://api.example.test"
@@ -20,6 +20,7 @@ function renderPanel(isAdmin: boolean): void {
       authError={null}
       onChanged={() => {}}
       isAdmin={isAdmin}
+      pendingInvites={pendingInvites}
       profileAvailable
     />,
   );
@@ -33,6 +34,24 @@ describe("AccountPanel admin link", () => {
       "href",
       "/?admin",
     );
+  });
+
+  it("badges the Admin link with the invite requests waiting, and names the count for a screen reader", async () => {
+    renderPanel(true, 3);
+
+    const link = await screen.findByRole("link", {
+      name: "Admin, 3 invite requests waiting",
+    });
+    expect(link).toHaveTextContent("3");
+    expect(link).toHaveAttribute("href", "/?admin");
+  });
+
+  it("shows no badge with nothing waiting", async () => {
+    renderPanel(true, 0);
+
+    expect(
+      await screen.findByRole("link", { name: "Admin" }),
+    ).toHaveTextContent(/^Admin$/);
   });
 
   it("hides Admin for a non-admin session", async () => {

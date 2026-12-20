@@ -303,3 +303,43 @@ describe("persistent application routing", () => {
     await screen.findByRole("heading", { name: "Operator standings" });
   });
 });
+
+describe("invite request badge", () => {
+  function stubManager(pending: number) {
+    const base = fetch as unknown as (
+      input: RequestInfo | URL,
+    ) => Promise<Response>;
+    account = { ...member, canManageInviteRequests: true } as typeof member;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requests.push(url);
+        if (url.endsWith("/api/admin/content/status"))
+          return Response.json({ isAdmin: true });
+        if (url.endsWith("/api/admin/invite-requests/pending"))
+          return Response.json({ pending });
+        return base(input);
+      }),
+    );
+  }
+
+  it("shows how many requests wait on the Admin link, and says so to a screen reader", async () => {
+    stubManager(2);
+    render(<App apiUrl={apiUrl} />);
+
+    const link = await screen.findByRole("link", {
+      name: "Admin, 2 invite requests waiting",
+    });
+    expect(link).toHaveTextContent("2");
+  });
+
+  it("keeps the Admin link plain with nothing waiting", async () => {
+    stubManager(0);
+    render(<App apiUrl={apiUrl} />);
+
+    expect(
+      await screen.findByRole("link", { name: "Admin" }),
+    ).toHaveTextContent(/^Admin$/);
+  });
+});

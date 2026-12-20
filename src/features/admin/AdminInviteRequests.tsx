@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ApiError, request } from "../../api/client";
@@ -7,6 +7,7 @@ import { useLocale } from "../../app/locale/useLocale";
 import { IconButton } from "../../components/IconButton";
 import { ResourceState } from "../../components/ResourceState";
 import { useOnline } from "../../pwa/usePwa";
+import { useInvitePending } from "./useInvitePending";
 
 const queuePath = "/api/admin/invite-requests";
 
@@ -81,11 +82,30 @@ function InviteQueue() {
     onSettled: () => client.invalidateQueries({ queryKey }),
   });
   const next = query.data?.next;
+  const waiting = useInvitePending();
+
+  // The email and Discord notices link to `/?admin#invite-requests`.
+  useEffect(() => {
+    if (query.isSuccess && window.location.hash === "#invite-requests")
+      document.getElementById("invite-requests")?.scrollIntoView?.();
+  }, [query.isSuccess]);
 
   return (
-    <section className="admin-block" aria-labelledby="invite-queue-title">
+    <section
+      className="admin-block"
+      id="invite-requests"
+      aria-labelledby="invite-queue-title"
+    >
       <h2 className="admin-heading" id="invite-queue-title">
         {t("invites.title")}
+        {waiting > 0 && (
+          <span
+            className="admin-count"
+            aria-label={t("invites.waiting", { count: waiting })}
+          >
+            {waiting}
+          </span>
+        )}
       </h2>
       <p className="admin-note">{t("invites.note")}</p>
       {query.isPending && <ResourceState state="loading" />}

@@ -12,6 +12,8 @@ interface AccountPanelProps {
   readonly authError: string | null;
   readonly onChanged: () => void;
   readonly isAdmin: boolean;
+  /** Confirmed invite requests waiting for a decision; a badge on the Admin link when above 0. */
+  readonly pendingInvites?: number;
   /** Whether there's anywhere for "Profile" to link to -- a signed-in-or-guest player on
    *  a deployment with a backend. Hidden without it, same as the page itself. */
   readonly profileAvailable: boolean;
@@ -45,6 +47,7 @@ export function AccountPanel({
   authError,
   onChanged,
   isAdmin,
+  pendingInvites = 0,
   profileAvailable,
 }: AccountPanelProps) {
   const { t, i18n } = useTranslation("account");
@@ -126,8 +129,21 @@ export function AccountPanel({
   return (
     <>
       {isAdmin && (
-        <Link className="system-bar-link" to="/?admin">
+        <Link
+          className="system-bar-link"
+          to="/?admin"
+          aria-label={
+            pendingInvites > 0
+              ? t("adminPending", { count: pendingInvites })
+              : undefined
+          }
+        >
           {t("admin")}
+          {pendingInvites > 0 && (
+            <span className="system-bar-badge" aria-hidden="true">
+              {pendingInvites > 99 ? "99+" : pendingInvites}
+            </span>
+          )}
         </Link>
       )}
       <div className="account-menu" ref={menu}>

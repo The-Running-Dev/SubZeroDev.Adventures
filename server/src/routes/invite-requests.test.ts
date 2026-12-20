@@ -3,7 +3,15 @@ import { BlockList } from "node:net";
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   inviteClientAddress,
   sweepExpiredInviteRequests,
@@ -244,6 +252,55 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(await listed()).toMatchObject([
         { email: "confirm@example.test", status: "pending", revision: 0 },
       ]);
+    });
+
+    it("alerts the owner when a request confirms, counts the badge, and keeps the badge owner-only", async () => {
+      const alerts: MailMessage[] = [];
+      await app.close();
+      app = await makeApp(pool, {
+        ...owner,
+        mailer: {
+          async send(message) {
+            if (message.to === "owner@example.test") alerts.push(message);
+            else sent.push(message);
+          },
+        },
+        notify: { email: "owner@example.test" },
+      });
+      await pool.query("update invite_alert_state set last_sent_at = null");
+      const reviewer = await session(owner.subject, "admin");
+      const other = await session("someone-else", "admin");
+      const pendingPath = `${queue}/pending`;
+      expect(
+        (await app.inject({ method: "GET", url: pendingPath })).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await app.inject({
+            method: "GET",
+            url: pendingPath,
+            headers: other,
+          })
+        ).statusCode,
+      ).toBe(403);
+      const count = async () =>
+        (
+          await app.inject({
+            method: "GET",
+            url: pendingPath,
+            headers: reviewer,
+          })
+        ).json();
+
+      await submit("alert@example.test");
+      expect(await count()).toEqual({ pending: 0 });
+      expect(alerts).toHaveLength(0);
+
+      expect((await confirmToken(tokenFrom(sent[0]))).statusCode).toBe(200);
+      expect(await count()).toEqual({ pending: 1 });
+      await vi.waitFor(() => expect(alerts).toHaveLength(1));
+      expect(alerts[0]!.text).toContain(`${siteUrl}/?admin#invite-requests`);
+      expect(alerts[0]!.text).not.toContain("alert@example.test");
     });
 
     it("mails one link a day per address and renews it once it expires", async () => {

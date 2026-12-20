@@ -343,6 +343,31 @@ there is a way back.
 
 ### Why it is installed this way
 
+#### 2026-12-20 — Invite requests alert the owner by email and Discord, and badge the Admin link
+
+Context: a confirmed request waited in the admin queue until the owner happened to open the
+admin page.
+
+Chosen, by the owner: all three. The Admin link carries a count of waiting requests
+(`GET /api/admin/invite-requests/pending`, polled every minute while signed in as the manager).
+`server/src/invites/alerts.ts` sends an email (`INVITE_REQUESTS_NOTIFY_EMAIL`, through the existing
+mailer) and a Discord message (`INVITE_REQUESTS_DISCORD_WEBHOOK`) when a request confirms, at most
+one notice an hour. The bound is one conditional write on `invite_alert_state` (migration 025), so
+a restart or a second process cannot send twice; `invite_requests.alerted_at` marks what a notice
+covered, and the maintenance tick sends what the hour held back. If every channel fails the claim
+is given back and the next tick retries. Notices carry a count and a link to `/?admin#invite-requests`,
+never the requester's address. The webhook URL must match Discord's shape at startup, and the
+message pings nobody (`allowed_mentions`).
+
+Rejected: one notice per request (a burst of confirmations floods the owner, and intake's own hourly
+cap is far above what one person reviews); a daily digest alone (a day's delay on the only moment a
+requester is waiting); a push service of our own.
+
+Known cost: the notice is only as reliable as Resend and Discord. A badge needs the page open, so it
+is the fallback, not the alert. Recipients are one address today, like `INVITE_REQUESTS_OWNER`.
+
+Reversibility: cheap. Unset the two variables; migration 025 is additive.
+
 #### 2026-12-20 — The invitation service's secret comes from Platform's state, not a copy
 
 Context: Platform's `identity-provider` root generates `invite_api_secret`, and Adventures needs it as

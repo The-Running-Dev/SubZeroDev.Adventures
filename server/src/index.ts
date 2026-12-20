@@ -57,6 +57,8 @@ const parsedInviteRequests = parseInviteRequestsConfig(
   process.env.INVITE_REQUESTS_OWNER,
   process.env.INVITE_REQUESTS_ENABLED,
   process.env.INVITE_REQUESTS_PROXY_CIDR,
+  process.env.INVITE_REQUESTS_NOTIFY_EMAIL,
+  process.env.INVITE_REQUESTS_DISCORD_WEBHOOK,
 );
 // MAIL_* (mail/registry.ts). Intake mails a confirmation link before a request reaches
 // the queue, so enabled intake without mail fails the start rather than turning itself off.
@@ -64,6 +66,11 @@ const mailer = loadMailer();
 if (parsedInviteRequests?.intakeEnabled && !mailer) {
   throw new Error(
     "MAIL_SMTP_HOST and MAIL_FROM are required when invite intake is enabled",
+  );
+}
+if (parsedInviteRequests?.notify?.email && !mailer) {
+  throw new Error(
+    "MAIL_SMTP_HOST and MAIL_FROM are required for INVITE_REQUESTS_NOTIFY_EMAIL",
   );
 }
 // PLATFORM_INVITES_* (invites/platform.ts): Approve in the invite queue invites the member

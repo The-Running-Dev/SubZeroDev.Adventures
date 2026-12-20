@@ -144,6 +144,10 @@ x-adventures-api-common: &adventures-api-common
     INVITE_REQUESTS_OWNER: "${INVITE_REQUESTS_OWNER:-}"
     INVITE_REQUESTS_ENABLED: "${INVITE_REQUESTS_ENABLED:-false}"
     INVITE_REQUESTS_PROXY_CIDR: "${INVITE_REQUESTS_PROXY_CIDR:-}"
+    # Where the owner hears that confirmed requests wait (server/src/invites/alerts.ts): an email
+    # address and/or a Discord webhook URL, each optional, at most one notice an hour.
+    INVITE_REQUESTS_NOTIFY_EMAIL: "${INVITE_REQUESTS_NOTIFY_EMAIL:-}"
+    INVITE_REQUESTS_DISCORD_WEBHOOK: "${INVITE_REQUESTS_DISCORD_WEBHOOK:-}"
     # Platform's invitation service, which Approve in the invite queue calls
     # (server/src/invites/platform.ts). Both or neither; unset leaves Approve answering 503.
     PLATFORM_INVITES_URL: "${PLATFORM_INVITES_URL:-}"

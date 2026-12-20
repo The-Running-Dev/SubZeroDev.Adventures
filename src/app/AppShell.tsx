@@ -7,6 +7,7 @@ import { PwaStatus } from "../pwa/PwaStatus";
 import { Header } from "../Header";
 import { AccountPanel } from "../play/AccountPanel";
 import { MatrixRain } from "../play/MatrixRain";
+import { useInvitePending } from "../features/admin/useInvitePending";
 import { useAccount } from "./providers/AccountProvider";
 import { useTheme } from "./providers/ThemeProvider";
 import { PlayerShellContext, type PlayerShellState } from "./playerShell";
@@ -48,6 +49,7 @@ export function AppShell() {
   }, [location.pathname, t]);
   const { theme, changeTheme } = useTheme();
   const account = useAccount();
+  const pendingInvites = useInvitePending();
   const [player, setPlayer] = useState<PlayerShellState | null>(null);
   const current =
     location.pathname === "/ranking"
@@ -89,6 +91,7 @@ export function AppShell() {
               authError={account.authError}
               onChanged={account.refreshIdentity}
               isAdmin={account.isAdmin}
+              pendingInvites={pendingInvites}
               profileAvailable={
                 location.pathname !== "/profile" &&
                 account.identity.kind !== "anonymous"

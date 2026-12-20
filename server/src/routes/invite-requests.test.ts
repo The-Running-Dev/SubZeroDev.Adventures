@@ -8,6 +8,11 @@ import {
   inviteClientAddress,
   sweepExpiredInviteRequests,
 } from "../invite-requests.js";
+import {
+  PlatformInviteError,
+  type PlatformInviteState,
+} from "../invites/platform.js";
+import type { InviteRequestsConfig } from "../invite-requests.js";
 import type { MailMessage } from "../mail/mailer.js";
 import { registerInviteRequestRoutes } from "./invite-requests.js";
 
@@ -23,13 +28,48 @@ const mailer = {
   },
 };
 const queue = "/api/admin/invite-requests";
-const owner = {
+const operationId = "r-0123456789abcdef01234567";
+
+/** Platform's invitation service as the queue sees it: one invitation per key, as the real one keeps. */
+const platform = {
+  calls: [] as string[],
+  invitations: new Map<string, string>(),
+  failNext: undefined as PlatformInviteError | undefined,
+  nextState: "invited" as PlatformInviteState,
+  reset() {
+    this.calls.length = 0;
+    this.invitations.clear();
+    this.failNext = undefined;
+    this.nextState = "invited";
+  },
+  take() {
+    const failure = this.failNext;
+    this.failNext = undefined;
+    if (failure) throw failure;
+  },
+  async start(key: string, email: string) {
+    this.calls.push(`start ${key} ${email}`);
+    this.take();
+    // Long enough that a second click claims while the first is still waiting on Platform.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    this.invitations.set(key, email);
+    const state = this.nextState;
+    this.nextState = "invited";
+    return { operation: operationId, state, username: email.split("@")[0]! };
+  },
+  async resend(key: string) {
+    this.calls.push(`resend ${key}`);
+    this.take();
+    return { operation: operationId, state: "invited" as const };
+  },
+};
+const owner: InviteRequestsConfig = {
   provider: "members",
   subject: "invite-reviewer",
   intakeEnabled: true,
   mailer,
+  platform,
 };
-const operationId = "r-0123456789abcdef01234567";
 
 async function makeApp(pool: Pool, config = owner) {
   const app = Fastify();
@@ -103,6 +143,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     beforeEach(async () => {
       sent.length = 0;
       mailFails = false;
+      platform.reset();
       await pool.query(
         "truncate invite_requests, invite_request_intake restart identity",
       );
@@ -329,68 +370,173 @@ describe.skipIf(!process.env.DATABASE_URL)(
       ]);
     });
 
-    it("lets only the configured owner reconcile the Platform operation", async () => {
-      await submit("player@example.test");
+    function review(
+      headers: { cookie: string },
+      id: number,
+      action: string,
+      revision: number,
+    ) {
+      return app.inject({
+        method: "POST",
+        url: `${queue}/${id}`,
+        headers,
+        payload: { action, revision },
+      });
+    }
+
+    async function confirmedRequest(email: string) {
+      sent.length = 0;
+      await submit(email);
       expect((await confirmToken(tokenFrom(sent[0]))).statusCode).toBe(200);
+      const { rows } = await pool.query<{ id: number }>(
+        "select id from invite_requests where email = $1",
+        [email],
+      );
+      return rows[0]!.id;
+    }
+
+    it("lets only the configured owner approve, in one step through Platform", async () => {
+      const id = await confirmedRequest("player@example.test");
       const reviewer = await session(owner.subject, "admin");
       const otherAdmin = await session("unrelated-administrator", "admin");
       const getQueue = (headers: { cookie: string }) =>
         app.inject({ method: "GET", url: queue, headers });
       expect((await getQueue(otherAdmin)).statusCode).toBe(403);
-
       const list = await getQueue(reviewer);
       expect(list.statusCode).toBe(200);
       expect(list.headers["cache-control"]).toBe("no-store");
-      const { id } = list.json().requests[0];
-      const review = (
-        headers: { cookie: string },
-        action: string,
-        revision: number,
-        operation?: string,
-      ) =>
-        app.inject({
-          method: "POST",
-          url: `${queue}/${id}`,
-          headers,
-          payload: {
-            action,
-            revision,
-            ...(operation && { operationId: operation }),
-          },
-        });
-      expect((await review(otherAdmin, "start", 0)).statusCode).toBe(403);
-      const claims = await Promise.all([
-        review(reviewer, "start", 0),
-        review(reviewer, "start", 0),
+      expect(list.json().requests[0]).toMatchObject({ id, status: "pending" });
+
+      expect((await review(otherAdmin, id, "approve", 0)).statusCode).toBe(403);
+      expect(platform.calls).toEqual([]);
+
+      const approved = await review(reviewer, id, "approve", 0);
+      expect(approved.statusCode).toBe(200);
+      expect(approved.json().request).toMatchObject({
+        status: "invited",
+        platformState: "invited",
+        platformUsername: "player",
+        platformOperationId: operationId,
+      });
+      expect(platform.calls).toEqual([
+        `start adventures-invite-${id} player@example.test`,
       ]);
-      expect(claims.map(({ statusCode }) => statusCode).sort()).toEqual([
-        200, 409,
-      ]);
-      expect((await review(reviewer, "accept", 1)).statusCode).toBe(409);
-      const mistyped = "r-ffffffffffffffffffffffff";
-      expect((await review(reviewer, "record", 1, mistyped)).statusCode).toBe(
-        200,
-      );
-      // A mistyped ID can be replaced until the email is marked accepted.
-      expect(
-        (await review(reviewer, "record", 2, operationId)).statusCode,
-      ).toBe(200);
-      expect((await review(reviewer, "accept", 3)).statusCode).toBe(200);
-      expect((await review(reviewer, "record", 4, mistyped)).statusCode).toBe(
-        409,
-      );
-      expect((await getQueue(reviewer)).json().requests).toMatchObject([
-        {
-          status: "mail_accepted",
-          platformOperationId: operationId,
-          revision: 4,
-        },
-      ]);
+      // Approving an invited request again finds nothing to claim.
+      expect((await review(reviewer, id, "approve", 2)).statusCode).toBe(409);
+      expect((await review(reviewer, id, "decline", 2)).statusCode).toBe(409);
+
       await pool.query(
         "update players set role = 'player' where player_id = $1",
         [players[0]],
       );
       expect((await getQueue(reviewer)).statusCode).toBe(403);
+    });
+
+    it("sends one invitation for a double click, whichever click reaches Platform", async () => {
+      const id = await confirmedRequest("double@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      const clicks = await Promise.all([
+        review(reviewer, id, "approve", 0),
+        review(reviewer, id, "approve", 0),
+      ]);
+      expect(clicks.map((click) => click.statusCode)).toEqual([200, 200]);
+      expect(platform.calls).toHaveLength(2);
+      // Every call that reached Platform used the request's one key, so Platform made one invitation.
+      expect(new Set(platform.calls)).toEqual(
+        new Set([`start adventures-invite-${id} double@example.test`]),
+      );
+      expect(platform.invitations.size).toBe(1);
+      const { rows } = await pool.query(
+        "select status from invite_requests where id = $1",
+        [id],
+      );
+      expect(rows[0].status).toBe("invited");
+    });
+
+    it("keeps a request inviting when Platform does not answer, and approving again continues it", async () => {
+      const id = await confirmedRequest("retry@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      platform.failNext = new PlatformInviteError(
+        undefined,
+        "unreachable",
+        "no answer",
+      );
+      const failed = await review(reviewer, id, "approve", 0);
+      expect(failed.statusCode).toBe(200);
+      expect(failed.json().request).toMatchObject({
+        status: "inviting",
+        platformDetail: "no answer",
+      });
+      const again = await review(reviewer, id, "approve", 0);
+      expect(again.json().request).toMatchObject({
+        status: "invited",
+        platformDetail: null,
+      });
+      expect(platform.calls).toEqual([
+        `start adventures-invite-${id} retry@example.test`,
+        `start adventures-invite-${id} retry@example.test`,
+      ]);
+    });
+
+    it("puts a request back to pending when Platform refused before starting anything", async () => {
+      const id = await confirmedRequest("limited@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      platform.failNext = new PlatformInviteError(
+        429,
+        "daily_limit",
+        "limit reached",
+      );
+      const refused = await review(reviewer, id, "approve", 0);
+      expect(refused.json().request).toMatchObject({
+        status: "pending",
+        platformDetail: "limit reached",
+      });
+      const revision = refused.json().request.revision;
+      expect(
+        (await review(reviewer, id, "approve", revision)).json().request,
+      ).toMatchObject({ status: "invited" });
+    });
+
+    it("keeps a request inviting while Platform reports the email may not have gone out", async () => {
+      const id = await confirmedRequest("unknown@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      platform.nextState = "unknown";
+      const first = await review(reviewer, id, "approve", 0);
+      expect(first.json().request).toMatchObject({
+        status: "inviting",
+        platformState: "unknown",
+      });
+      const resent = await review(
+        reviewer,
+        id,
+        "resend",
+        first.json().request.revision,
+      );
+      expect(resent.json().request).toMatchObject({
+        status: "invited",
+        platformState: "invited",
+      });
+      expect(platform.calls.at(-1)).toBe(`resend adventures-invite-${id}`);
+    });
+
+    it("declines a pending request without calling Platform, and refuses to resend it", async () => {
+      const id = await confirmedRequest("declined@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      expect((await review(reviewer, id, "decline", 1)).statusCode).toBe(409);
+      const declined = await review(reviewer, id, "decline", 0);
+      expect(declined.json().request).toMatchObject({ status: "closed" });
+      expect((await review(reviewer, id, "resend", 1)).statusCode).toBe(409);
+      expect((await review(reviewer, id, "approve", 1)).statusCode).toBe(409);
+      expect(platform.calls).toEqual([]);
+    });
+
+    it("answers 503 to approve without Platform configured, and still declines", async () => {
+      await app.close();
+      app = await makeApp(pool, { ...owner, platform: undefined });
+      const id = await confirmedRequest("unconfigured@example.test");
+      const reviewer = await session(owner.subject, "admin");
+      expect((await review(reviewer, id, "approve", 0)).statusCode).toBe(503);
+      expect((await review(reviewer, id, "decline", 0)).statusCode).toBe(200);
     });
   },
 );

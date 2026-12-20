@@ -13,18 +13,23 @@ const queuePath = "/api/admin/invite-requests";
 interface InviteRequest {
   readonly id: number;
   readonly email: string;
-  readonly status: "pending" | "reviewing" | "mail_accepted" | "closed";
+  readonly status:
+    | "pending"
+    | "reviewing"
+    | "inviting"
+    | "invited"
+    | "mail_accepted"
+    | "closed";
   readonly revision: number;
   readonly createdAt: string;
-  readonly platformOperationId: string | null;
+  /** Platform's last answer, shown beside the status; Platform keeps the operation itself. */
+  readonly platformState:
+    "invited" | "enrolled" | "unsent" | "unknown" | "failed" | null;
+  readonly platformUsername: string | null;
+  readonly platformDetail: string | null;
 }
 
-type ReviewAction =
-  | { action: "start" | "accept" | "close" }
-  | {
-      action: "record";
-      operationId: string;
-    };
+type ReviewAction = "approve" | "decline" | "resend";
 
 export function AdminInviteRequests() {
   const { apiUrl, identity, isAdmin, refreshToken } = useAccount();
@@ -71,7 +76,7 @@ function InviteQueue() {
     }) =>
       request(apiUrl, `${queuePath}/${id}`, {
         method: "POST",
-        body: { ...action, revision },
+        body: { action, revision },
       }),
     onSettled: () => client.invalidateQueries({ queryKey }),
   });
@@ -96,7 +101,11 @@ function InviteQueue() {
           {t(
             review.error instanceof ApiError && review.error.status === 409
               ? "invites.conflict"
-              : "invites.failed",
+              : review.error instanceof ApiError &&
+                  review.error.status === 503 &&
+                  review.error.code === "invites_not_configured"
+                ? "invites.notConfigured"
+                : "invites.failed",
           )}
         </p>
       )}
@@ -110,7 +119,7 @@ function InviteQueue() {
                   <th scope="col">{t("invites.email")}</th>
                   <th scope="col">{t("invites.requested")}</th>
                   <th scope="col">{t("invites.status")}</th>
-                  <th scope="col">{t("invites.operation")}</th>
+                  <th scope="col">{t("invites.username")}</th>
                   <th scope="col">
                     <span className="visually-hidden">{t("actions")}</span>
                   </th>
@@ -169,7 +178,11 @@ function InviteRow({
 }) {
   const { t } = useTranslation("admin");
   const { date } = useLocale();
-  const [operationId, setOperationId] = useState("");
+  const open = item.status === "pending" || item.status === "reviewing";
+  const note =
+    item.platformState && item.platformState !== "invited"
+      ? t(`invites.platform.${item.platformState}`)
+      : undefined;
 
   return (
     <tr>
@@ -177,66 +190,51 @@ function InviteRow({
       <td>
         {date(item.createdAt, { dateStyle: "medium", timeStyle: "short" })}
       </td>
-      <td>{t(`invites.states.${item.status}`)}</td>
       <td>
-        {item.platformOperationId && <code>{item.platformOperationId}</code>}
+        {t(`invites.states.${item.status}`)}
+        {note && <small className="admin-cell-note">{note}</small>}
+        {item.platformDetail && (
+          <small className="admin-cell-note">{item.platformDetail}</small>
+        )}
       </td>
+      <td>{item.platformUsername && <code>{item.platformUsername}</code>}</td>
       <td className="admin-actions">
-        {item.status === "pending" && (
+        {open && (
           <IconButton
-            icon="play"
-            label={t("invites.start")}
-            hint={t("invites.startHint")}
+            icon="check"
+            label={t("invites.approve")}
+            hint={t("invites.approveHint")}
             disabled={disabled}
-            onClick={() => onReview({ action: "start" })}
+            onClick={() => onReview("approve")}
           />
         )}
-        {item.status === "reviewing" &&
-          (item.platformOperationId ? (
-            <IconButton
-              icon="mailCheck"
-              label={t("invites.accept")}
-              hint={t("invites.acceptHint")}
-              disabled={disabled}
-              onClick={() => onReview({ action: "accept" })}
-            />
-          ) : (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!disabled)
-                  onReview({
-                    action: "record",
-                    operationId: operationId.trim(),
-                  });
-              }}
-            >
-              <input
-                aria-label={t("invites.operationFor", { email: item.email })}
-                placeholder="r-…"
-                required
-                maxLength={26}
-                pattern="r-[a-f0-9]{24}"
-                value={operationId}
-                onChange={(event) => setOperationId(event.target.value)}
-              />
-              <IconButton
-                type="submit"
-                icon="save"
-                label={t("invites.record")}
-                hint={t("invites.recordHint")}
-                disabled={disabled}
-              />
-            </form>
-          ))}
-        {(item.status === "pending" || item.status === "reviewing") && (
+        {item.status === "inviting" && (
+          <IconButton
+            icon="sync"
+            label={t("invites.retry")}
+            hint={t("invites.retryHint")}
+            disabled={disabled}
+            onClick={() => onReview("approve")}
+          />
+        )}
+        {(item.status === "invited" ||
+          (item.status === "inviting" && item.platformState === "unknown")) && (
+          <IconButton
+            icon="mailCheck"
+            label={t("invites.resend")}
+            hint={t("invites.resendHint")}
+            disabled={disabled}
+            onClick={() => onReview("resend")}
+          />
+        )}
+        {open && (
           <IconButton
             icon="close"
             tone="danger"
-            label={t("invites.close")}
-            hint={t("invites.closeHint")}
+            label={t("invites.decline")}
+            hint={t("invites.declineHint")}
             disabled={disabled}
-            onClick={() => onReview({ action: "close" })}
+            onClick={() => onReview("decline")}
           />
         )}
       </td>

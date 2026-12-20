@@ -14,6 +14,12 @@ name: Settings
 #
 # The repository is public, so these logs and the plan summary are too. The plan hides sensitive values, and
 # the tofu action masks each value inside STACK_SECRETS. deploy/tofu.ps1 stays as the local fallback.
+#
+# Secrets listed in .github/secrets.json are read from Bitwarden Secrets Manager on every plan, with the
+# machine account token in BWS_ACCESS_TOKEN, and win over a copy in STACK_SECRETS. A required one missing
+# from Bitwarden fails the plan by name. A value changed in Bitwarden has no commit to trigger a run, so a
+# daily scheduled run picks it up; run Settings by hand to apply one sooner. deploy/README.md, "Secrets in
+# Bitwarden".
 
 on:
   push:
@@ -22,7 +28,11 @@ on:
       - deploy/*.tf
       - deploy/.terraform.lock.hcl
       - deploy/production.tfvars.json
+      - deploy/read-secret-store.ps1
+      - .github/secrets.json
       - .github/workflows/settings.yml
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -60,6 +70,23 @@ jobs:
           private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
           owner: AbsoluteZeroDev
           repositories: SubZeroDev.Infra
+      # Bitwarden's Secrets Manager CLI, pinned by version and checksum.
+      - name: Install bws
+        env:
+          BWS_VERSION: 2.1.0
+          BWS_SHA256: ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860
+        run: |
+          archive="$RUNNER_TEMP/bws.zip"
+          curl -sSLfo "$archive" "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-x86_64-unknown-linux-gnu-$BWS_VERSION.zip"
+          echo "$BWS_SHA256  $archive" | sha256sum -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP/bws"
+          echo "$RUNNER_TEMP/bws" >> "$GITHUB_PATH"
+      # Masks every value, writes the names to the summary and sets TF_VAR_store_secrets for the plan.
+      - name: Secrets Check
+        shell: pwsh
+        run: ./deploy/read-secret-store.ps1 -GitHub
+        env:
+          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
       - id: plan
         uses: The-Running-Dev/GitHub-ActionTemplates/actions/tofu@08173a5ef47f94c46b68d89b5f8cd08c3fd1aac9 # PR 75, until v2.8.0
         with:

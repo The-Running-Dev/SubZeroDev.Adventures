@@ -63,6 +63,15 @@ variable "secrets" {
   }
 }
 
+# Secrets read from Bitwarden Secrets Manager by read-secret-store.ps1 (the Settings workflow's Secrets Check
+# step, or tofu.ps1), for the names .github/secrets.json lists. They win over the same name in `secrets`.
+variable "store_secrets" {
+  description = "Stack secrets read from Bitwarden Secrets Manager."
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+}
+
 # One-hour GitHub App tokens from the Settings workflow, one per owner. Ephemeral, so a saved plan does not
 # keep them and the apply job passes its own fresh ones. Unset (tofu.ps1), both providers use GITHUB_TOKEN.
 variable "github_token" {

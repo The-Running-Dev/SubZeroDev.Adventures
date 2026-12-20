@@ -129,7 +129,8 @@ module "app" {
   # DB_PASSWORD (must stay what the adventures-db volume holds), GITHUB_CLIENT_SECRET, OIDC_CLIENT_SECRET,
   # DISCUSSIONS_TOKEN, CONTENT_REFRESH_SECRET. PLATFORM_INVITES_SECRET is not among them: it is Platform's
   # `invite_api_secret`, read from its state so nobody copies it by hand, and it wins over a copy in the var-file.
-  secrets = merge(var.secrets, {
+  # Names listed in .github/secrets.json come from Bitwarden (`store_secrets`) and win over STACK_SECRETS.
+  secrets = merge(var.secrets, var.store_secrets, {
     PLATFORM_INVITES_SECRET = data.terraform_remote_state.identity.outputs.invite_api_secret
   })
 

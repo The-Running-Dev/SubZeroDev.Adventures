@@ -24,8 +24,48 @@ only reachable from `main`.
   the `STACK_SECRETS` secret as one JSON object. Change it in Portainer, run **Settings Bootstrap** with
   "write" ticked to copy the stack into `STACK_SECRETS` again, then run **Settings** by hand: a secret change
   has no commit to trigger it.
+- A secret listed in `.github/secrets.json` comes from Bitwarden instead, and wins over a copy in
+  `STACK_SECRETS`. See "Secrets in Bitwarden" below.
 - The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
   masks each value inside `STACK_SECRETS`.
+
+### Secrets in Bitwarden
+
+Secret values are kept in Bitwarden Secrets Manager, in the `SubZeroDev` project every app shares, under the
+names `.github/secrets.json` lists with `ADVENTURES_` in front (`ADVENTURES_INVITE_REQUESTS_DISCORD_WEBHOOK`). You enter or change one in Bitwarden, from any device; nothing is pasted into
+GitHub. Each **Settings** plan starts with a **Secrets Check** step (`deploy/read-secret-store.ps1`). It
+reads this repository's secrets with the machine account token in the `BWS_ACCESS_TOKEN` secret, masks every value, and
+writes a table of names to the run summary showing which ones Bitwarden holds. It fails before the plan,
+naming each one, when a required secret is missing. The values go to OpenTofu as `store_secrets`, merged
+over `STACK_SECRETS`. A secret Bitwarden doesn't hold is left out, so `STACK_SECRETS` still supplies the
+older ones until they are moved.
+
+A change in Bitwarden has no commit to start a run, so **Settings** also runs daily at 03:17 UTC. To apply a
+change sooner, run **Settings** by hand. The schedule also applies any other drift it finds, such as a value
+changed in Portainer by hand.
+
+- **Add a secret:** add an entry to `.github/secrets.json` with its `Name` and `Origin`. Mark it
+  `"Required": false` if the stack starts without it. Add the value to the Bitwarden project under the same
+  name with `ADVENTURES_` in front, and merge.
+- **Move a secret out of `STACK_SECRETS`:** add it to the manifest and to Bitwarden. It wins from the next
+  run. Deleting the copy from `STACK_SECRETS` needs a Settings Bootstrap write run, so it can wait.
+- **Set up, once:** in Bitwarden create the `SubZeroDev` project (if no other app has yet), a machine account
+  with **Can read** on it only, and an access token. Then, from a checkout of this repository, run SubZeroDev.Automation's
+  `Sync-RepositorySecrets.ps1` (its `docs/repository-secrets.md`). It checks every listed name against the
+  project, stores the token as `BWS_ACCESS_TOKEN`, and starts **Settings**:
+
+  ```powershell
+  & ../SubZeroDev.Automation/Sync-RepositorySecrets.ps1 -Repository The-Running-Dev/SubZeroDev.Adventures -SetToken -StartWorkflow
+  ```
+
+  Until the token is stored, **Settings** fails at Secrets Check. If the Bitwarden account is on the EU
+  server, add `"ServerUrl": "https://vault.bitwarden.eu"` to the manifest's `Store`.
+
+The token can read every secret in the project, so every app's, and nothing else. That fits Secrets Manager's
+free plan (3 projects, 3 machine accounts); a paid plan would let each app have its own project and token. If
+the token leaks, rotate it in Bitwarden and run the script with `-SetToken` again in every repository that
+holds it. `deploy/tofu.ps1` needs the same token as the `BWS_ACCESS_TOKEN` User
+variable, and `bws` on PATH.
 
 ### GitHub access: the Infra dispatch App
 
@@ -66,18 +106,19 @@ the Infra repository's, not only start a deploy. A dedicated App would have kept
 
 Neither has a reviewer: a merge to `main` is the approval for code deploys and settings changes alike.
 
-| `infrastructure` secret    | Local source (`tofu.ps1`)                    |
-| -------------------------- | -------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                       |
-| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                              |
-| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                           |
-| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                       |
-| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                    |
-| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                   |
-| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                 |
-| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`             |
-| `DISPATCH_APP_PRIVATE_KEY` | copied from `production` by the bootstrap    |
-| `STACK_SECRETS`            | read from the running stack by the bootstrap |
+| `infrastructure` secret    | Local source (`tofu.ps1`)                                         |
+| -------------------------- | ----------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                                            |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                                                   |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                                                |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                                            |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                                         |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                                        |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                                      |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`                                  |
+| `DISPATCH_APP_PRIVATE_KEY` | copied from `production` by the bootstrap                         |
+| `STACK_SECRETS`            | read from the running stack by the bootstrap                      |
+| `BWS_ACCESS_TOKEN`         | `BWS_ACCESS_TOKEN`, set by `Sync-RepositorySecrets.ps1 -SetToken` |
 
 ### Moving over (once)
 

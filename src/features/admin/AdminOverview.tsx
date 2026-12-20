@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { IconButton } from "../../components/IconButton";
 import { ResourceState } from "../../components/ResourceState";
 import type { AdminPanelProps } from "./types";
 import type { useAdminController } from "./useAdminController";
@@ -46,14 +47,13 @@ export function AdminOverview({
           <dd>{lastSyncedAt}</dd>
         </dl>
 
-        <button
-          type="button"
-          className="admin-sync"
+        <IconButton
+          icon="sync"
+          label={syncing ? t("syncing") : t("syncCatalog")}
           onClick={onSync}
-          disabled={syncing || !online}
-        >
-          {syncing ? t("syncing") : t("syncCatalog")}
-        </button>
+          disabled={!online}
+          busy={syncing}
+        />
 
         {syncError !== undefined && (
           <div className="admin-error" role="alert">

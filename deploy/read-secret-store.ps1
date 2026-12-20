@@ -4,7 +4,8 @@
   Reads the stack's secrets from Bitwarden Secrets Manager for OpenTofu, as `store_secrets`.
 .DESCRIPTION
   .github/secrets.json lists the secrets this repository needs and names the Bitwarden project that holds
-  them. This reads the ones whose Target is Stack (the default) with `bws` and the machine account token in
+  them, under its Store.Prefix (ADVENTURES_), since every app shares the project. This reads the ones whose
+  Target is Stack (the default) with `bws` and the machine account token in
   BWS_ACCESS_TOKEN, and fails, naming each one and where its value comes from, when a required one is
   missing. A secret the store does not hold is left out, so `STACK_SECRETS` still supplies it.
 
@@ -23,6 +24,7 @@ $manifestPath = Join-Path $PSScriptRoot '..' '.github' 'secrets.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
 if ($manifest.SchemaVersion -ne 1) { throw '.github/secrets.json needs "SchemaVersion": 1.' }
 $project = $manifest.Store.Project
+$prefix = $manifest.Store.Prefix ?? ''
 $entries = @($manifest.Secrets | Where-Object { ($_.Target ?? 'Stack') -eq 'Stack' })
 if (-not $env:BWS_ACCESS_TOKEN) {
   throw "BWS_ACCESS_TOKEN is empty. Store the token of the Bitwarden machine account for '$project' with SubZeroDev.Automation's Sync-RepositorySecrets.ps1 -SetToken (deploy/README.md, 'Secrets in Bitwarden')."
@@ -43,7 +45,10 @@ foreach ($secret in Invoke-Bws 'secret', 'list', $matching[0].id) {
   if ($GitHub -and $secret.value) {
     foreach ($line in ([string]$secret.value -split "`r?`n" | Where-Object { $_.Trim() })) { Write-Host "::add-mask::$line" }
   }
-  $stored[[string]$secret.key] = [string]$secret.value
+  # The project is shared: only this repository's prefix is read, and every value is still masked above.
+  $key = [string]$secret.key
+  if (-not $key.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
+  $stored[$key.Substring($prefix.Length)] = [string]$secret.value
 }
 
 $values = [ordered]@{}
@@ -53,8 +58,8 @@ foreach ($entry in $entries) {
   $required = $entry.Required ?? $true
   $present = $stored.ContainsKey($entry.Name)
   if ($present) { $values[$entry.Name] = $stored[$entry.Name] }
-  elseif ($required) { $missing += "$($entry.Name)$(if ($entry.Origin) { " ($($entry.Origin))" })" }
-  $report += "| ``$($entry.Name)`` | $(if ($required) { 'yes' } else { 'no' }) | $(if ($present) { 'yes' } else { 'no' }) |"
+  elseif ($required) { $missing += "$prefix$($entry.Name)$(if ($entry.Origin) { " ($($entry.Origin))" })" }
+  $report += "| ``$prefix$($entry.Name)`` | $(if ($required) { 'yes' } else { 'no' }) | $(if ($present) { 'yes' } else { 'no' }) |"
 }
 $report = @('### Secrets Check', '', "Bitwarden project ``$project``, names only.", '') + $report
 if ($GitHub) { $report | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY } else { $report | Write-Host }

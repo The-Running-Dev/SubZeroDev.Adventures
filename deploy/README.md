@@ -31,10 +31,10 @@ only reachable from `main`.
 
 ### Secrets in Bitwarden
 
-Secret values are kept in Bitwarden Secrets Manager, in the project `SubZeroDev.Adventures`, under the names
-`.github/secrets.json` lists. You enter or change one in Bitwarden, from any device; nothing is pasted into
+Secret values are kept in Bitwarden Secrets Manager, in the `SubZeroDev` project every app shares, under the
+names `.github/secrets.json` lists with `ADVENTURES_` in front (`ADVENTURES_INVITE_REQUESTS_DISCORD_WEBHOOK`). You enter or change one in Bitwarden, from any device; nothing is pasted into
 GitHub. Each **Settings** plan starts with a **Secrets Check** step (`deploy/read-secret-store.ps1`). It
-reads those secrets with the machine account token in the `BWS_ACCESS_TOKEN` secret, masks every value, and
+reads this repository's secrets with the machine account token in the `BWS_ACCESS_TOKEN` secret, masks every value, and
 writes a table of names to the run summary showing which ones Bitwarden holds. It fails before the plan,
 naming each one, when a required secret is missing. The values go to OpenTofu as `store_secrets`, merged
 over `STACK_SECRETS`. A secret Bitwarden doesn't hold is left out, so `STACK_SECRETS` still supplies the
@@ -46,11 +46,11 @@ changed in Portainer by hand.
 
 - **Add a secret:** add an entry to `.github/secrets.json` with its `Name` and `Origin`. Mark it
   `"Required": false` if the stack starts without it. Add the value to the Bitwarden project under the same
-  name, and merge.
+  name with `ADVENTURES_` in front, and merge.
 - **Move a secret out of `STACK_SECRETS`:** add it to the manifest and to Bitwarden. It wins from the next
   run. Deleting the copy from `STACK_SECRETS` needs a Settings Bootstrap write run, so it can wait.
-- **Set up, once:** in Bitwarden create the project, a machine account with **Can read** on it only, and an
-  access token. Then, from a checkout of this repository, run SubZeroDev.Automation's
+- **Set up, once:** in Bitwarden create the `SubZeroDev` project (if no other app has yet), a machine account
+  with **Can read** on it only, and an access token. Then, from a checkout of this repository, run SubZeroDev.Automation's
   `Sync-RepositorySecrets.ps1` (its `docs/repository-secrets.md`). It checks every listed name against the
   project, stores the token as `BWS_ACCESS_TOKEN`, and starts **Settings**:
 
@@ -61,8 +61,10 @@ changed in Portainer by hand.
   Until the token is stored, **Settings** fails at Secrets Check. If the Bitwarden account is on the EU
   server, add `"ServerUrl": "https://vault.bitwarden.eu"` to the manifest's `Store`.
 
-The token can read every secret in the project and nothing else. If it leaks, rotate it in Bitwarden and run
-the script with `-SetToken` again. `deploy/tofu.ps1` needs the same token as the `BWS_ACCESS_TOKEN` User
+The token can read every secret in the project, so every app's, and nothing else. That fits Secrets Manager's
+free plan (3 projects, 3 machine accounts); a paid plan would let each app have its own project and token. If
+the token leaks, rotate it in Bitwarden and run the script with `-SetToken` again in every repository that
+holds it. `deploy/tofu.ps1` needs the same token as the `BWS_ACCESS_TOKEN` User
 variable, and `bws` on PATH.
 
 ### GitHub access: the Infra dispatch App

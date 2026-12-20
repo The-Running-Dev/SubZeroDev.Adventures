@@ -8,7 +8,10 @@
   TF_VAR_portainer_api_key, TF_VAR_cf_access_client_id, TF_VAR_cf_access_client_secret and
   TF_VAR_dispatch_app_client_id and DISPATCH_APP_KEY_PATH (the dispatch GitHub App's .pem, read
   into TF_VAR_dispatch_app_private_key). GITHUB_TOKEN falls back to `gh auth token`.
-  The stack's secrets come from a private var-file outside the repository:
+  BWS_ACCESS_TOKEN, a Bitwarden machine account token that can read the repository's project, reads the
+  secrets .github/secrets.json lists (read-secret-store.ps1, which needs `bws` on PATH) into
+  TF_VAR_store_secrets, as the Settings workflow does.
+  The stack's other secrets come from a private var-file outside the repository:
   $HOME\.subzerodev\adventures.tfvars.json, or the path in ADVENTURES_TFVARS. Write it with
   scripts/export-stack-env.ps1 from the SubZeroDev.Infra repository. Its plain values (`env`) come from
   production.tfvars.json beside this script once that file exists, which is what the Settings workflow
@@ -25,7 +28,7 @@ Set-Location $PSScriptRoot
 
 $required = 'CLOUDFLARE_API_TOKEN', 'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   'TF_VAR_state_passphrase', 'TF_VAR_portainer_api_key', 'TF_VAR_cf_access_client_id',
-  'TF_VAR_cf_access_client_secret', 'TF_VAR_dispatch_app_client_id', 'DISPATCH_APP_KEY_PATH'
+  'TF_VAR_cf_access_client_secret', 'TF_VAR_dispatch_app_client_id', 'DISPATCH_APP_KEY_PATH', 'BWS_ACCESS_TOKEN'
 $missing = foreach ($name in $required) {
   # The saved User value wins: a terminal opened before it changed still holds the old one.
   $value = [Environment]::GetEnvironmentVariable($name, 'User')
@@ -43,6 +46,9 @@ $varFile = if ($env:ADVENTURES_TFVARS) { $env:ADVENTURES_TFVARS } else { Join-Pa
 if (-not (Test-Path $varFile)) { throw "Missing $varFile. Write it with scripts/export-stack-env.ps1 (SubZeroDev.Infra)." }
 
 $env:TF_VAR_r2_account_id = $env:R2_ACCOUNT_ID
+# A plan without the Bitwarden secrets would remove them from the stack, so a missing token is an error.
+$withVars = $TofuArguments -and $TofuArguments[0] -in 'plan', 'apply', 'destroy', 'import', 'refresh', 'console'
+if ($withVars) { $env:TF_VAR_store_secrets = & (Join-Path $PSScriptRoot 'read-secret-store.ps1') }
 $env:AWS_ACCESS_KEY_ID = $env:R2_ACCESS_KEY_ID
 $env:AWS_SECRET_ACCESS_KEY = $env:R2_SECRET_ACCESS_KEY
 if (-not (Test-Path backend.hcl)) {
@@ -57,6 +63,5 @@ if (-not (Test-Path (Join-Path .terraform 'terraform.tfstate'))) { tofu init '-b
 # per variable, so the committed `env` replaces the private file's whole `env` map.
 $varFiles = @("-var-file=$varFile")
 if (Test-Path production.tfvars.json) { $varFiles += '-var-file=production.tfvars.json' }
-$withVars = $TofuArguments -and $TofuArguments[0] -in 'plan', 'apply', 'destroy', 'import', 'refresh', 'console'
 if ($withVars) { tofu $TofuArguments[0] @varFiles @($TofuArguments | Select-Object -Skip 1) } else { tofu @TofuArguments }
 exit $LASTEXITCODE

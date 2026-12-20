@@ -239,7 +239,19 @@ Platform edge before enabling intake.
 the member account and emails the passkey setup link, and the request moves to **Invited** by itself.
 It needs `PLATFORM_INVITES_URL` (the service's address on the network the API shares with it) and
 `PLATFORM_INVITES_SECRET` (the service's caller secret, a stack secret). Without them the queue still
-lists requests and **Decline** still works, but **Approve** answers that it isn't connected.
+lists requests and **Decline** still works, but **Approve** answers that it isn't connected. Setting
+one without the other fails the API's start.
+
+`api` joins `identity-invites`, an external network Platform's `identity-provider` stack creates, and
+`production.tfvars.json` sets `PLATFORM_INVITES_URL=http://identity-invites:8080`. Connect them in this
+order, since a deploy fails while the network is missing and a start fails while the secret is:
+
+1. Apply Platform's `identity-provider` stack with its invitation service (its README, "The invitation
+   service"). That creates `identity-invites`.
+2. Read the secret there (`./deploy/tofu.ps1 identity-provider output -raw invite_api_secret`), add it
+   to this stack in Portainer as `PLATFORM_INVITES_SECRET`, and run **Settings Bootstrap** with "write"
+   ticked so `STACK_SECRETS` holds it.
+3. Merge the change that joins the network and sets the URL, and approve its **Settings** run.
 
 Intake emails the requester a confirmation link first, and a request reaches the queue only once
 that link is opened. Enabled intake therefore needs outbound mail, and the API refuses to start

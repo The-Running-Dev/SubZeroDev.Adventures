@@ -21,9 +21,9 @@ only reachable from `main`.
 - A plain setting (anything in the stack's `env`) is a line in `deploy/production.tfvars.json`, changed
   through a pull request. **The repository is public, so that file is too.** Never put a secret there.
 - A secret (the stack's `secrets`: `DB_PASSWORD`, `OIDC_CLIENT_SECRET`, `MAIL_SMTP_PASSWORD` ...) lives in
-  the `STACK_SECRETS` secret as one JSON object. Change it in your var-file and re-run
-  `./deploy/move-settings-to-ci.ps1 -Apply`, then run the workflow by hand: a secret change has no commit
-  to trigger it.
+  the `STACK_SECRETS` secret as one JSON object. Change it in Portainer, run **Settings bootstrap** with
+  "write" ticked to copy the stack into `STACK_SECRETS` again, then run **Settings** by hand: a secret change
+  has no commit to trigger it.
 - The run's logs and summary are public. Sensitive values print as `(sensitive value)`, and the action
   masks each value inside `STACK_SECRETS`.
 
@@ -67,30 +67,39 @@ the Infra repository's, not only start a deploy. A dedicated App would have kept
 
 `production` gets no reviewer, because `container.yml`'s code deploys run in it.
 
-| `infrastructure` secret    | Local source (`tofu.ps1`)              |
-| -------------------------- | -------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                 |
-| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                        |
-| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                     |
-| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                 |
-| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`              |
-| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`             |
-| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`           |
-| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`       |
-| `DISPATCH_APP_CLIENT_ID`   | `TF_VAR_dispatch_app_client_id`        |
-| `DISPATCH_APP_PRIVATE_KEY` | the file `DISPATCH_APP_KEY_PATH` names |
-| `STACK_SECRETS`            | the var-file's `secrets` object        |
+| `infrastructure` secret    | Local source (`tofu.ps1`)                    |
+| -------------------------- | -------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`     | `CLOUDFLARE_API_TOKEN`                       |
+| `R2_ACCOUNT_ID`            | `R2_ACCOUNT_ID`                              |
+| `R2_ACCESS_KEY_ID`         | `R2_ACCESS_KEY_ID`                           |
+| `R2_SECRET_ACCESS_KEY`     | `R2_SECRET_ACCESS_KEY`                       |
+| `STATE_PASSPHRASE`         | `TF_VAR_state_passphrase`                    |
+| `PORTAINER_API_KEY`        | `TF_VAR_portainer_api_key`                   |
+| `CF_ACCESS_CLIENT_ID`      | `TF_VAR_cf_access_client_id`                 |
+| `CF_ACCESS_CLIENT_SECRET`  | `TF_VAR_cf_access_client_secret`             |
+| `DISPATCH_APP_PRIVATE_KEY` | copied from `production` by the bootstrap    |
+| `STACK_SECRETS`            | read from the running stack by the bootstrap |
 
 ### Moving over (once)
 
+Nothing runs on a PC. `.github/workflows/settings-bootstrap.yml` (**Settings bootstrap**, run by hand) does
+the GitHub side through `deploy/bootstrap-settings.ps1`.
+
 1. On the Infra dispatch App's settings page, add the permissions above, accept them on the existing
    installation, and install the App on `The-Running-Dev/SubZeroDev.Adventures`.
-2. `./deploy/move-settings-to-ci.ps1` writes `deploy/production.tfvars.json` from your var-file's `env` and
-   changes nothing on GitHub. Read the file: it will be public.
-3. `./deploy/move-settings-to-ci.ps1 -Apply` creates both environments and sets every secret above. Values
-   go to `gh secret set` on standard input and are never printed.
-4. Open a pull request with `deploy/production.tfvars.json`. Its merge runs the first plan, which should show
-   no changes.
+2. In this repository's Settings, Environments, create `infrastructure` and add these eight secrets, the
+   same values `tofu.ps1` reads: `CLOUDFLARE_API_TOKEN`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY`, `STATE_PASSPHRASE`, `PORTAINER_API_KEY`, `CF_ACCESS_CLIENT_ID`,
+   `CF_ACCESS_CLIENT_SECRET`. Nothing in GitHub holds these where a workflow can copy them from.
+   `STATE_PASSPHRASE` must be the one the state is encrypted with; the others can be freshly minted tokens.
+3. Run **Settings bootstrap** without "write". It creates both environments (you, the runner, become the
+   approval reviewer), copies the dispatch App's key from `production`, and lists which stack names would
+   be committed as plain settings and which would go to `STACK_SECRETS`. Names only; nothing is stored.
+4. If the split is right, run it again with "write". It stores `STACK_SECRETS` and pushes
+   `deploy/production.tfvars.json` to the `settings-bootstrap` branch. The repository is public, so the
+   file is public from that push on.
+5. Open a pull request from `settings-bootstrap` and merge it. That merge runs the first **Settings** plan,
+   which should show no changes: the stack's env hash only matches if the copy is exact.
 
 The OpenTofu version is the action's `tofu-version`. A local run with an older `tofu` may refuse state that
 CI wrote, so keep yours at least that version.

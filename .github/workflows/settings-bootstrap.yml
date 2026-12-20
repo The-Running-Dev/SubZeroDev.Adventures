@@ -1,0 +1,89 @@
+name: Settings bootstrap
+
+# One-time setup for settings.yml, entirely in CI (deploy/README.md, "Moving over (once)"):
+#
+# - environments: creates `infrastructure` and `infrastructure-approval` (main only; whoever runs this is the
+#   approval reviewer) and copies the Infra dispatch App's key from `production` into `infrastructure`.
+# - stack: reads the running Portainer stack and splits it into deploy/production.tfvars.json (plain, public)
+#   and the STACK_SECRETS secret. Without "write" it lists names only. With it, it stores STACK_SECRETS and
+#   pushes the settings file to the `settings-bootstrap` branch for a pull request; that merge runs the first
+#   plan, which must show no changes.
+#
+# Re-running it is safe: it overwrites the same environments, secrets and branch. It also re-reads the stack,
+# so it is how STACK_SECRETS is refreshed after a secret is changed in Portainer.
+
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: Store STACK_SECRETS and push the settings file (otherwise list names only)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: settings-production
+  cancel-in-progress: false
+
+jobs:
+  environments:
+    name: Environments
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The dispatch App's key already lives here, written by OpenTofu as INFRA_DISPATCH_APP_KEY.
+    environment: production
+    permissions: {}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.INFRA_DISPATCH_APP_KEY }}
+          owner: The-Running-Dev
+          repositories: SubZeroDev.Adventures
+      - shell: pwsh
+        run: ./deploy/bootstrap-settings.ps1 -Step Environments
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REVIEWER_ID: ${{ github.actor_id }}
+          APP_PRIVATE_KEY: ${{ secrets.INFRA_DISPATCH_APP_KEY }}
+
+  stack:
+    name: Stack settings
+    needs: environments
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: infrastructure
+    permissions:
+      contents: write # pushes the settings-bootstrap branch
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ vars.INFRA_DISPATCH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_APP_PRIVATE_KEY }}
+          owner: The-Running-Dev
+          repositories: SubZeroDev.Adventures
+      - shell: pwsh
+        run: ./deploy/bootstrap-settings.ps1 -Step Stack
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          WRITE: ${{ inputs.write }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      - name: Push the settings file
+        if: inputs.write
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B settings-bootstrap
+          git add deploy/production.tfvars.json
+          git commit -m 'Commit the plain production settings'
+          git push --force origin settings-bootstrap
+          echo "Open a pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...settings-bootstrap?expand=1" >> "$GITHUB_STEP_SUMMARY"

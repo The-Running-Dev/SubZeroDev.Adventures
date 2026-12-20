@@ -356,7 +356,9 @@ credentials are `infrastructure` environment secrets, which admit only `main`; t
 one-hour tokens from the Infra dispatch GitHub App (one per owner, passed as ephemeral variables so a
 saved plan keeps none), not a personal token. The owner chose that App over a dedicated one. Plain settings move to a committed `deploy/production.tfvars.json`, so a
 settings change is a reviewed diff. State stays in R2. `tofu.ps1` stays as the local fallback and reads the
-same committed file. `deploy/move-settings-to-ci.ps1` sets it all up once.
+same committed file. The owner wanted no PC step, so `.github/workflows/settings-bootstrap.yml` sets it up
+once: it creates the environments, copies the dispatch App's key from `production`, and reads the running
+stack into `STACK_SECRETS` and the settings file. Only the eight provider credentials are pasted by hand.
 
 Known cost: this repository now holds the Portainer, Cloudflare and R2 credentials, which `container.yml`'s
 D38 note kept in Infra alone. Anyone who can push to `main` and approve the gate can change production's

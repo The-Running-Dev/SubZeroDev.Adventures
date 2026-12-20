@@ -2338,6 +2338,80 @@
   font-size: 1rem;
 }
 
+/* Icon-only row actions: one square each, so a row's actions cost two glyphs, not two words. */
+.admin-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* On a table cell, keep it a cell: the icons sit in one line, centred on the row. */
+td.admin-actions {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+td.admin-actions > * {
+  margin-inline-end: 0.4rem;
+  vertical-align: middle;
+}
+
+.admin-actions form {
+  align-items: center;
+  display: flex;
+  gap: 0.4rem;
+}
+
+td.admin-actions > form {
+  display: inline-flex;
+}
+
+.admin-actions input {
+  flex: 0 1 14rem;
+  min-width: 9rem;
+}
+
+.icon-button {
+  align-items: center;
+  background: var(--cyan);
+  border: 1px solid transparent;
+  color: var(--on-cyan);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 2.25rem;
+  justify-content: center;
+  padding: 0;
+  width: 2.25rem;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--cyan-hover);
+  color: var(--on-cyan-hover);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.icon-button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.icon-button--danger {
+  background: transparent;
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.icon-button--danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
 .admin-row-action {
   font-size: 0.7rem;
   margin: 0 0.35rem 0.35rem 0;
@@ -2398,6 +2472,21 @@
 
 .admin-form input {
   flex: 1 1 12rem;
+}
+
+/* The compose forms' text-field sizing must not reach a checkbox inside them. */
+.admin-form .report-problem-consent input {
+  flex: none;
+  padding: 0;
+}
+
+.admin-form .report-problem-consent {
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.admin-table-scroll + .admin-form {
+  margin-top: 1rem;
 }
 
 .admin-file-label,

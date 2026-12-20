@@ -281,7 +281,7 @@ it("lets an admin list every capture and capture a session on a player's behalf"
   const table = await screen.findByRole("table");
   await within(table).findByText("bureaucracy");
 
-  const submit = screen.getByRole("button", { name: "Capture session" });
+  const submit = screen.getByRole("button", { name: "Capture" });
   fireEvent.change(screen.getByRole("textbox", { name: "Session id" }), {
     target: { value: ` ${sessionId} ` },
   });

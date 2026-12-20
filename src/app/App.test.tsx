@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -233,7 +233,9 @@ describe("persistent application routing", () => {
     );
 
     await user.click(
-      screen.getByRole("link", { name: "Back to the disk library" }),
+      within(
+        screen.getByRole("region", { name: "Request an invite" }),
+      ).getByRole("link", { name: "Disk library" }),
     );
     expect(
       await screen.findByRole("link", { name: /Load selected adventure/ }),
@@ -283,7 +285,9 @@ describe("persistent application routing", () => {
         screen.getByText("You are offline. Reconnect to use this action."),
       ).toBeVisible();
       expect(
-        screen.getByRole("link", { name: "Back to the disk library" }),
+        within(
+          screen.getByRole("region", { name: "Request an invite" }),
+        ).getByRole("link", { name: "Disk library" }),
       ).toBeVisible();
     } finally {
       online.mockRestore();

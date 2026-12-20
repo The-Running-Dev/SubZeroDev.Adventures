@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, request } from "../../api/client";
 import { useAccount } from "../../app/providers/AccountProvider";
 import { useLocale } from "../../app/locale/useLocale";
+import { IconButton } from "../../components/IconButton";
 import { ResourceState } from "../../components/ResourceState";
 import { useOnline } from "../../pwa/usePwa";
 
@@ -110,7 +111,9 @@ function InviteQueue() {
                   <th scope="col">{t("invites.requested")}</th>
                   <th scope="col">{t("invites.status")}</th>
                   <th scope="col">{t("invites.operation")}</th>
-                  <th scope="col">{t("actions")}</th>
+                  <th scope="col">
+                    <span className="visually-hidden">{t("actions")}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -178,30 +181,27 @@ function InviteRow({
       <td>
         {item.platformOperationId && <code>{item.platformOperationId}</code>}
       </td>
-      <td>
+      <td className="admin-actions">
         {item.status === "pending" && (
-          <button
-            className="admin-sync"
-            type="button"
+          <IconButton
+            icon="play"
+            label={t("invites.start")}
+            hint={t("invites.startHint")}
             disabled={disabled}
             onClick={() => onReview({ action: "start" })}
-          >
-            {t("invites.start")}
-          </button>
+          />
         )}
         {item.status === "reviewing" &&
           (item.platformOperationId ? (
-            <button
-              className="admin-sync"
-              type="button"
+            <IconButton
+              icon="mailCheck"
+              label={t("invites.accept")}
+              hint={t("invites.acceptHint")}
               disabled={disabled}
               onClick={() => onReview({ action: "accept" })}
-            >
-              {t("invites.accept")}
-            </button>
+            />
           ) : (
             <form
-              className="admin-form-row"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!disabled)
@@ -220,20 +220,24 @@ function InviteRow({
                 value={operationId}
                 onChange={(event) => setOperationId(event.target.value)}
               />
-              <button className="admin-sync" type="submit" disabled={disabled}>
-                {t("invites.record")}
-              </button>
+              <IconButton
+                type="submit"
+                icon="save"
+                label={t("invites.record")}
+                hint={t("invites.recordHint")}
+                disabled={disabled}
+              />
             </form>
           ))}
         {(item.status === "pending" || item.status === "reviewing") && (
-          <button
-            className="admin-sync"
-            type="button"
+          <IconButton
+            icon="close"
+            tone="danger"
+            label={t("invites.close")}
+            hint={t("invites.closeHint")}
             disabled={disabled}
             onClick={() => onReview({ action: "close" })}
-          >
-            {t("invites.close")}
-          </button>
+          />
         )}
       </td>
     </tr>

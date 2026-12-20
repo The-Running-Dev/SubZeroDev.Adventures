@@ -24,12 +24,7 @@ interface InviteRequest {
   readonly createdAt: string;
   /** Platform's last answer, shown beside the status; Platform keeps the operation itself. */
   readonly platformState:
-    | "invited"
-    | "enrolled"
-    | "unsent"
-    | "unknown"
-    | "failed"
-    | null;
+    "invited" | "enrolled" | "unsent" | "unknown" | "failed" | null;
   readonly platformUsername: string | null;
   readonly platformDetail: string | null;
 }

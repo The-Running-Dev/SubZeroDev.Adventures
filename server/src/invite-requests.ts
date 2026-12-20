@@ -1,6 +1,7 @@
 import { isIP, type BlockList } from "node:net";
 import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
+import type { PlatformInvites } from "./invites/platform.js";
 import type { Mailer } from "./mail/mailer.js";
 import type { Principal } from "./principal.js";
 import { findPlayerByIdentity, isAdmin } from "./roles.js";
@@ -12,6 +13,8 @@ export interface InviteRequestsConfig {
   readonly trustedProxy?: BlockList;
   /** Sends the confirmation link. Intake stays off without one (`app.ts`). */
   readonly mailer?: Mailer;
+  /** Platform's invitation service, which Approve calls. Approve answers 503 without it. */
+  readonly platform?: PlatformInvites;
 }
 
 /** How long a confirmation link works. An unconfirmed request is deleted after it. */

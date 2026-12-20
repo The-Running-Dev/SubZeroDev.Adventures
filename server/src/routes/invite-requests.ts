@@ -7,6 +7,11 @@ import {
   inviteClientAddress,
   type InviteRequestsConfig,
 } from "../invite-requests.js";
+import {
+  inviteKey,
+  PlatformInviteError,
+  type PlatformInviteAnswer,
+} from "../invites/platform.js";
 import { guardPrincipal } from "../principal.js";
 
 const intake = "/api/invite-requests";
@@ -15,7 +20,6 @@ const queue = "/api/admin/invite-requests";
 const pageSize = 25;
 const hourlyClientLimit = 8;
 const hourlyTotalLimit = 600;
-const operationIdPattern = /^r-[a-f0-9]{24}$/;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const emailPattern =
   /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
@@ -256,6 +260,23 @@ export function registerInviteRequestRoutes(
     error("forbidden").error,
   );
 
+  type Row = {
+    id: number;
+    email: string;
+    status: string;
+    revision: number;
+    createdAt: Date;
+    platformOperationId: string | null;
+    platformState: string | null;
+    platformUsername: string | null;
+    platformDetail: string | null;
+  };
+  const columns = `id, email, status, revision, created_at as "createdAt",
+    platform_operation_id as "platformOperationId",
+    platform_state as "platformState",
+    platform_username as "platformUsername",
+    platform_detail as "platformDetail"`;
+
   app.get<{ Querystring: { before?: string } }>(
     queue,
     { preHandler: owner },
@@ -267,8 +288,7 @@ export function registerInviteRequestRoutes(
         return reply.code(400).send(error("invalid_cursor"));
 
       const { rows } = await pool.query<{ id: number }>(
-        `select id, email, status, revision, created_at as "createdAt",
-                platform_operation_id as "platformOperationId"
+        `select ${columns}
          from invite_requests
          where ($1::integer is null or id < $1)
            and status <> 'unconfirmed'
@@ -284,66 +304,124 @@ export function registerInviteRequestRoutes(
     },
   );
 
+  /** Writes what Platform answered. `invited` once the email is accepted or the member enrolled;
+   *  otherwise the request stays `inviting`, and Approve again (same key) continues it. */
+  async function recordAnswer(id: number, answer: PlatformInviteAnswer) {
+    const { rows } = await pool.query<Row>(
+      `update invite_requests
+       set status = case when $2 in ('invited', 'enrolled') then 'invited' else 'inviting' end,
+           platform_operation_id = $3,
+           platform_state = $2,
+           platform_username = coalesce($4, platform_username),
+           platform_detail = $5,
+           revision = revision + 1,
+           updated_at = now()
+       where id = $1 and status in ('inviting', 'invited')
+       returning ${columns}`,
+      [
+        id,
+        answer.state,
+        answer.operation,
+        answer.username ?? null,
+        answer.detail ?? null,
+      ],
+    );
+    return rows[0];
+  }
+
+  /** Writes why Platform could not be asked or refused. A refusal that started nothing (an
+   *  address Platform will not take, its daily limit, no free username) puts a request that
+   *  never reached Platform back to `pending`; anything else keeps it `inviting`, since an
+   *  invitation may have started, and Approve again continues it. */
+  async function recordFailure(id: number, failure: PlatformInviteError) {
+    const startedNothing =
+      failure.status === 400 ||
+      failure.status === 429 ||
+      failure.code === "no_username";
+    const { rows } = await pool.query<Row>(
+      `update invite_requests
+       set status = case when $2 and platform_operation_id is null and status = 'inviting'
+                         then 'pending' else status end,
+           platform_detail = $3,
+           revision = revision + 1,
+           updated_at = now()
+       where id = $1 and status in ('inviting', 'invited')
+       returning ${columns}`,
+      [id, startedNothing, failure.message],
+    );
+    return rows[0];
+  }
+
   app.post<{
     Params: { id: string };
-    Body:
-      | { revision?: unknown; action?: unknown; operationId?: unknown }
-      | undefined;
+    Body: { revision?: unknown; action?: unknown } | undefined;
   }>(
     `${queue}/:id`,
     { preHandler: owner, bodyLimit: 1024 },
     async (request, reply) => {
       const id = integer(request.params.id);
-      const { revision, action, operationId } = request.body ?? {};
+      const { revision, action } = request.body ?? {};
       if (
         id === undefined ||
         typeof revision !== "number" ||
         !Number.isInteger(revision) ||
         revision < 0 ||
         revision >= 2147483647 ||
-        (action !== "start" &&
-          action !== "record" &&
-          action !== "accept" &&
-          action !== "close") ||
-        (action === "record"
-          ? typeof operationId !== "string" ||
-            !operationIdPattern.test(operationId)
-          : operationId !== undefined)
+        (action !== "approve" && action !== "decline" && action !== "resend")
       )
         return reply.code(400).send(error("invalid_review"));
 
+      const platform = config?.platform;
+      if (action !== "decline" && !platform)
+        return reply.code(503).send(error("invites_not_configured"));
+
+      // The claim. Approve moves a pending request to `inviting` in one conditional write, so a
+      // second click or a second tab finds nothing to claim. A request already `inviting` is
+      // claimed again whatever its revision: that is the retry, and Platform's key makes it
+      // continue the same invitation.
+      let claimed: Row | undefined;
       try {
-        const { rowCount } = await pool.query(
+        const { rows } = await pool.query<Row>(
           `update invite_requests
-           set status = case $3
-               when 'start' then 'reviewing'
-               when 'accept' then 'mail_accepted'
-               when 'close' then 'closed'
-               else status
-             end,
-             platform_operation_id = coalesce($4, platform_operation_id),
-             revision = revision + 1,
-             updated_at = now()
-           where id = $1 and revision = $2
+           set status = case $3 when 'decline' then 'closed' when 'approve' then 'inviting' else status end,
+               revision = revision + 1,
+               updated_at = now()
+           where id = $1
              and updated_at > now() - interval '30 days'
              and (
-               ($3 = 'start' and status = 'pending')
-               or ($3 = 'record' and status = 'reviewing')
-               or ($3 = 'accept' and status = 'reviewing' and platform_operation_id is not null)
-               or ($3 = 'close' and status in ('pending', 'reviewing'))
-             )`,
-          [id, revision, action, operationId ?? null],
+               ($3 = 'decline' and status in ('pending', 'reviewing') and revision = $2)
+               or ($3 = 'approve' and ((status in ('pending', 'reviewing') and revision = $2) or status = 'inviting'))
+               or ($3 = 'resend' and status in ('inviting', 'invited') and platform_operation_id is not null)
+             )
+           returning ${columns}`,
+          [id, revision, action],
         );
-        if (rowCount === 0)
-          return reply.code(409).send(error("review_conflict"));
-      } catch (failure) {
-        if ((failure as { code?: string }).code === "23505") {
-          return reply.code(409).send(error("operation_already_recorded"));
-        }
+        claimed = rows[0];
+      } catch {
         request.log.error("Invite request review write failed");
         return reply.code(503).send(error("review_unavailable"));
       }
-      return { ok: true };
+      if (!claimed) return reply.code(409).send(error("review_conflict"));
+      if (action === "decline") return { request: claimed };
+
+      const key = inviteKey(id);
+      try {
+        const answer =
+          action === "approve"
+            ? await platform!.start(key, claimed.email)
+            : await platform!.resend(key);
+        return { request: (await recordAnswer(id, answer)) ?? claimed };
+      } catch (failure) {
+        if (!(failure instanceof PlatformInviteError)) {
+          request.log.error("Invite approval failed");
+          return reply.code(503).send(error("review_unavailable"));
+        }
+        request.log.warn(
+          { status: failure.status, code: failure.code },
+          "Platform's invitation service refused or did not answer",
+        );
+        return { request: (await recordFailure(id, failure)) ?? claimed };
+      }
     },
   );
 }

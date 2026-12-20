@@ -363,6 +363,33 @@ Not done here: deleting the live `infrastructure-approval` environment. It goes 
 
 Reversibility: cheap. Restore the `Approve` job and the environment with a reviewer.
 
+#### 2026-12-20 — Invite approval is one click through Platform's invitation service
+
+Context: the #170 queue took four manual steps per request: start review, run `invite` in the
+Platform CLI, type its operation ID back, mark the email accepted. The owner found that far too
+complicated and did not want a CLI in another repository to approve a request.
+
+Chosen, by the owner: **Approve** and **Decline** icons. Approve is one conditional write,
+`pending` to `inviting`, then a server-to-server call to Platform's invitation service
+(SubZeroDev.Platform `workloads/identity-provider`), which creates the members-realm account,
+derives the username from the address and sends the setup email. The request's key on Platform is
+`adventures-invite-<id>`, so a double click, a second tab or Approve again on a stuck request
+continues one invitation and never sends a second email; only **Resend** asks for another. The
+claim stays even with one reviewer, because it is what makes a double click land on one row state.
+Platform's answer is stored for display (`platform_state`, `platform_username`,
+`platform_detail`, migration 024); Platform's own record is the truth. A refusal that started
+nothing (bad address, Platform's daily cap) puts the request back to `pending`.
+
+Rejected: calling Keycloak's admin API from Adventures (a user-management credential and Keycloak's
+failure semantics in a consumer); open self-registration (no review); a separate claim step; a lease
+on `inviting` that refuses a second click while the first is in flight (it would also refuse the
+retry of a request whose first call died).
+
+Known cost: Adventures holds `PLATFORM_INVITES_SECRET`, which can start up to Platform's daily cap of
+member invitations if it leaks, and nothing else.
+
+Reversibility: cheap. Unset the two variables and Approve answers 503; migration 024 is additive.
+
 #### 2026-12-19 — Settings deploys run in CI, behind an approval
 
 Superseded in part on 2026-12-20 (above): apply no longer waits for an approval.

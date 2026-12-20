@@ -1,4 +1,4 @@
-# Adventures invite rollout
+# Adventures Invite Rollout
 
 Adventures [PR #170](https://github.com/The-Running-Dev/SubZeroDev.Adventures/pull/170) shipped
 request intake, mailbox confirmation, and an owner review queue. Keycloak sends the enrolment
@@ -12,8 +12,12 @@ steps through real Keycloak and shows what arrives in the inbox.
 - Approved accounts are ordinary members in the existing Keycloak `members` realm. They can
   sign in to Adventures and Game CLI. Platform operator access remains in the `operators` realm.
 - The owner's existing Adventures admin account reviews requests. Use its already-linked
-  `members:<subject>` for `INVITE_REQUESTS_OWNER`. The owner separately issues the invitation
-  through Platform's existing admin workflow.
+  `members:<subject>` for `INVITE_REQUESTS_OWNER`.
+- Approval is one step (decided 2026-12-20). **Approve** claims the request and has the Adventures
+  server call Platform's invitation service, which creates the member, sends the setup email and
+  keeps resend and expiry. The request moves to **Invited** by itself, and the operation ID is
+  stored without the owner seeing it. **Decline** closes it. Nothing is run from the Platform CLI.
+- The username is derived from the requester's address: its local part, numbered when taken.
 - Use a disposable address and a mail catcher in the isolated pilot. The owner will use a
   separate email alias they control for an authorised pilot with real delivery.
 
@@ -25,8 +29,8 @@ and version selection. It has no dependency on this rollout.
 
 **Ready for implementation in SubZeroDev.Platform.** [Platform repository](https://github.com/The-Running-Dev/SubZeroDev.Platform)
 
-The Adventures form collects an email address. Keycloak requires the username assigned by the
-owner. Its current `execute-actions-email` call passes a lifetime and the required actions. The
+The Adventures form collects an email address. Keycloak signs in by username, which Platform's
+invitation service derives from the address. Its current `execute-actions-email` call passes a lifetime and the required actions. The
 recipient needs the assigned username and a way to return to Adventures after setup.
 [Member sign-in](https://github.com/The-Running-Dev/SubZeroDev.Platform/blob/main/workloads/identity-provider/README.md#sign-in)
 · [Invitation mail call](https://github.com/The-Running-Dev/SubZeroDev.Platform/blob/main/workloads/identity-provider/src/members.ts)
@@ -70,7 +74,7 @@ Acceptance
    identity. Submit the request using the disposable mailbox.
 2. Adventures delivers its confirmation email first. The request becomes visible to the
    configured reviewer only after confirmation. A second Adventures admin is refused queue
-   access. The reviewer starts review, uses Platform's `invite`, and records its operation ID.
+   access. The reviewer approves, and the request reaches **Invited** with no further step.
 3. Keycloak delivers the separate enrolment email. The recipient completes setup with the
    email alone, signs in to Adventures in the original guest browser, and resumes the same
    save or checkpoint under the same Adventures player ID.
@@ -78,7 +82,7 @@ Acceptance
    Adventures and Game CLI keep their existing separate save stores.
 5. Turn off intake and verify guest play still works and the reviewer can still reach the
    queue. Record a repeatable pilot command or runbook, component revisions, the two mail
-   outcomes, the operation ID, and the save and sign-in results. Keep credentials, cookies, action links, and recovery codes
+   outcomes, the operation ID Adventures stored, and the save and sign-in results. Keep credentials, cookies, action links, and recovery codes
    out of shared evidence.
 
 ## Production activation

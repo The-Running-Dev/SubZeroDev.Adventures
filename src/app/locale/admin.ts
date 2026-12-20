@@ -1,34 +1,44 @@
 export const adminEn = {
   invites: {
     title: "Invite requests",
-    note: "Four steps per request: start the review to claim it, issue the invitation in the Platform CLI, save the operation ID the CLI prints, then mark the email accepted once Platform confirms it took the email for sending.",
+    note: "Approve invites the person through Platform: it creates their member account and emails the passkey setup link. Decline closes the request without an invitation.",
     empty: "No invite requests on this page.",
     email: "Email",
     requested: "Requested",
     status: "Status",
-    operation: "Platform operation ID",
-    operationFor: "Platform operation ID for {{email}}",
-    start: "Start review",
-    startHint:
-      "Start review: claim this request before issuing the invitation in the Platform CLI, so no one else handles it too.",
-    record: "Save operation ID",
-    recordHint:
-      "Save the operation ID the Platform CLI printed when you issued the invitation.",
-    accept: "Mark email accepted",
-    acceptHint:
-      "Mark email accepted: Platform confirmed it took the invitation email for sending.",
-    close: "Close request",
-    closeHint: "Close request: stop here without sending an invitation.",
+    username: "Username",
+    approve: "Approve",
+    approveHint: "Approve: create the member account and email the setup link.",
+    retry: "Try the invitation again",
+    retryHint:
+      "Try again: continues the same invitation, so it never sends a second email.",
+    resend: "Resend setup email",
+    resendHint:
+      "Resend setup email: sends one more link. An earlier link keeps working until it expires.",
+    decline: "Decline",
+    declineHint: "Decline: close the request without sending an invitation.",
     newer: "Newer requests",
     older: "Older requests",
     conflict:
-      "This request changed or the operation ID is already in use. Review the refreshed queue before continuing.",
+      "This request changed since the queue loaded. Review the refreshed queue before continuing.",
+    notConfigured:
+      "Approving needs Platform's invitation service, which this server isn't connected to.",
     failed: "Couldn't update the request. Try again.",
     states: {
       pending: "Pending",
-      reviewing: "In review",
-      mail_accepted: "Email accepted",
-      closed: "Closed",
+      reviewing: "Pending",
+      inviting: "Inviting",
+      invited: "Invited",
+      mail_accepted: "Invited",
+      closed: "Declined",
+    },
+    platform: {
+      unknown:
+        "The setup email may not have gone out. Resend it, or check again later.",
+      unsent: "The setup email wasn't sent. Try the invitation again.",
+      failed:
+        "Platform stopped this invitation and needs the owner to look at it.",
+      enrolled: "Set up and ready to sign in.",
     },
   },
   actions: "Actions",
@@ -113,34 +123,44 @@ export const adminEn = {
 export const adminBg = {
   invites: {
     title: "Заявки за покани",
-    note: "Четири стъпки за всяка заявка: започни прегледа, за да я поемеш, издай поканата чрез Platform CLI, запази идентификатора на операцията, който CLI показва, и отбележи имейла като приет, след като Platform потвърди приемането му за изпращане.",
+    note: "Одобряването изпраща поканата чрез Platform: тя създава членския профил и изпраща по имейл връзката за настройка на ключ за достъп. Отказът затваря заявката без покана.",
     empty: "На тази страница няма заявки за покани.",
     email: "Имейл",
     requested: "Подадена на",
     status: "Състояние",
-    operation: "Идентификатор на операцията в Platform",
-    operationFor: "Идентификатор на операцията в Platform за {{email}}",
-    start: "Започни преглед",
-    startHint:
-      "Започни преглед: поеми заявката, преди да издадеш поканата чрез Platform CLI, за да не я обработва и някой друг.",
-    record: "Запази идентификатора",
-    recordHint:
-      "Запази идентификатора на операцията, който Platform CLI показа при издаването на поканата.",
-    accept: "Отбележи приет имейл",
-    acceptHint:
-      "Отбележи приет имейл: Platform потвърди, че е приела имейла с поканата за изпращане.",
-    close: "Затвори заявката",
-    closeHint: "Затвори заявката: спри, без да изпращаш покана.",
+    username: "Потребителско име",
+    approve: "Одобри",
+    approveHint:
+      "Одобри: създай членския профил и изпрати по имейл връзката за настройка.",
+    retry: "Опитай поканата отново",
+    retryHint:
+      "Опитай отново: продължава същата покана, така че никога не изпраща втори имейл.",
+    resend: "Изпрати имейла отново",
+    resendHint:
+      "Изпрати отново: изпраща още една връзка. По-ранната връзка работи, докато не изтече.",
+    decline: "Откажи",
+    declineHint: "Откажи: затвори заявката, без да изпращаш покана.",
     newer: "По-нови заявки",
     older: "По-стари заявки",
     conflict:
-      "Заявката е променена или идентификаторът вече се използва. Провери обновения списък, преди да продължиш.",
+      "Заявката е променена, откакто списъкът се зареди. Провери обновения списък, преди да продължиш.",
+    notConfigured:
+      "Одобряването изисква услугата за покани на Platform, а този сървър не е свързан с нея.",
     failed: "Не успяхме да обновим заявката. Опитай отново.",
     states: {
       pending: "Чака преглед",
-      reviewing: "В преглед",
-      mail_accepted: "Приета за изпращане",
-      closed: "Затворена",
+      reviewing: "Чака преглед",
+      inviting: "Поканва се",
+      invited: "Поканен",
+      mail_accepted: "Поканен",
+      closed: "Отказана",
+    },
+    platform: {
+      unknown:
+        "Имейлът за настройка може да не е изпратен. Изпрати го отново или провери по-късно.",
+      unsent: "Имейлът за настройка не е изпратен. Опитай поканата отново.",
+      failed: "Platform спря тази покана и собственикът трябва да я прегледа.",
+      enrolled: "Профилът е настроен и готов за вход.",
     },
   },
   actions: "Действия",

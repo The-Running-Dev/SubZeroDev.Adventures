@@ -90,19 +90,6 @@
   flex-wrap: wrap;
 }
 
-/* The archive's links borrow the old button chrome; anchors need the box model a
-   `<button>` brings for free, and a 44px floor like every other control here. */
-.archive a.cabinet-button,
-.archive span.cabinet-button {
-  align-items: center;
-  display: inline-flex;
-  justify-content: center;
-  min-height: 44px;
-  text-decoration: none;
-}
-.archive span.cabinet-button[aria-disabled="true"] {
-  cursor: not-allowed;
-}
 .library-toolbar-links .cabinet-button {
   font-size: 0.8125rem;
   padding: 0.5rem 0.85rem;

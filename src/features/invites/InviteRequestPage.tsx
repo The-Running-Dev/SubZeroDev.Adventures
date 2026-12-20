@@ -91,9 +91,11 @@ export default function InviteRequestPage() {
       ) : (
         <p>{t("inviteUnavailable")}</p>
       )}
-      <Link to="/" className="cabinet-button quiet">
-        {t("inviteKeepPlaying")}
-      </Link>
+      <div className="invite-actions">
+        <Link to="/" className="cabinet-button quiet">
+          {t("inviteBackToLibrary")}
+        </Link>
+      </div>
     </section>
   );
 }

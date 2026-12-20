@@ -232,7 +232,9 @@ describe("persistent application routing", () => {
       }),
     );
 
-    await user.click(screen.getByRole("link", { name: "Keep playing" }));
+    await user.click(
+      screen.getByRole("link", { name: "Back to the disk library" }),
+    );
     expect(
       await screen.findByRole("link", { name: /Load selected adventure/ }),
     ).toBeVisible();
@@ -280,7 +282,9 @@ describe("persistent application routing", () => {
       expect(
         screen.getByText("You are offline. Reconnect to use this action."),
       ).toBeVisible();
-      expect(screen.getByRole("link", { name: "Keep playing" })).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "Back to the disk library" }),
+      ).toBeVisible();
     } finally {
       online.mockRestore();
     }

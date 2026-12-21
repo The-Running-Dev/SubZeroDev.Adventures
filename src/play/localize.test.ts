@@ -36,14 +36,18 @@ const sidecar = verifySidecar(
   "bg",
 )!;
 
-function state(statVar: string): PlayState {
+function state(statVar: string, bindings?: Record<string, string>): PlayState {
   return {
     sessionId: "s1",
     strings,
     scene: {
       gameId: "g",
       status: "active",
-      body: { textKey: "c.scene", text: "You said powerful." },
+      body: {
+        textKey: "c.scene",
+        text: "You said powerful.",
+        ...(bindings ? { bindings } : {}),
+      },
       actions: [],
       view: {},
     },
@@ -68,7 +72,10 @@ describe("presentState", () => {
   });
 
   it("translates prose, labels and reasons and leaves ids and availability alone", () => {
-    const shown = presentState(state("first_take"), sidecar);
+    const shown = presentState(
+      state("first_take", { first_take: "powerful" }),
+      sidecar,
+    );
     expect(shown.text).toBe("Каза powerful.");
     expect(shown.actions.map((a) => [a.id, a.available])).toEqual([
       ["go", true],
@@ -78,7 +85,16 @@ describe("presentState", () => {
     expect(shown.actions[1]!.reason).toBe("Още не");
   });
 
-  it("keeps the engine's rendered prose for a scoped variable it cannot bind safely", () => {
+  it("translates prose that binds an attached side quest's scoped variable from the engine's bindings", () => {
+    const shown = presentState(
+      state("side_quest::first_take", { first_take: "powerful" }),
+      sidecar,
+    );
+    expect(shown).toMatchObject({ text: "Каза powerful.", origin: "authored" });
+    expect(shown.actions[0]!.label).toBe("Върви");
+  });
+
+  it("keeps the engine's rendered prose when the engine reports no bindings", () => {
     const shown = presentState(state("side_quest::first_take"), sidecar);
     expect(shown).toMatchObject({
       text: "You said powerful.",

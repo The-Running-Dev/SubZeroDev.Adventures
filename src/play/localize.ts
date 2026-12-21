@@ -74,14 +74,13 @@ export function presentLabel(
   return entry && !entry.variants ? entry.text : current;
 }
 
-/** The visible variables of the current frame, which is all a template may bind to. */
+/**
+ * The values the engine substituted into the current scene's template, keyed by the placeholder
+ * as written (scope removed), which is all a translated template may bind to. The engine reports
+ * them (0.19.6), so a variable of an attached side quest binds the same as a base one.
+ */
 function visibleBindings(state: PlayState): Record<string, string> {
-  const stats = (
-    state.view.kindView as { stats?: { var: string; value: unknown }[] }
-  ).stats;
-  const bindings: Record<string, string> = {};
-  for (const stat of stats ?? []) bindings[stat.var] = String(stat.value);
-  return bindings;
+  return state.scene.body.bindings ?? {};
 }
 
 /**

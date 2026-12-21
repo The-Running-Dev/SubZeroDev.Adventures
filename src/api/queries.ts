@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAccount } from "../app/providers/AccountProvider";
+import { useMemo } from "react";
+import { useLocale } from "../app/locale/useLocale";
+import { useLocalizedCatalog } from "../play/localize";
+import type { BrowserCampaign } from "../play/composition";
 import { getCampaigns, getPublicCampaigns } from "./campaigns";
 
 /**
@@ -12,7 +16,7 @@ import { getCampaigns, getPublicCampaigns } from "./campaigns";
  */
 export function useCampaigns(apiUrl?: string) {
   const { identity, refreshToken, loading } = useAccount();
-  return useQuery({
+  const query = useQuery({
     queryKey: ["private", apiUrl, identity.playerId, refreshToken, "campaigns"],
     queryFn: async ({ signal }) => {
       if (apiUrl) return getCampaigns(apiUrl, signal);
@@ -22,14 +26,34 @@ export function useCampaigns(apiUrl?: string) {
     },
     enabled: !loading,
   });
+  return useLocalizedQuery(query);
 }
 
 /** The anonymous catalog, for pages a stranger renders. Not keyed by player and not gated
  *  on identity, so it neither varies by viewer nor waits on `/api/me`. */
 export function usePublicCampaigns(apiUrl?: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ["public", apiUrl, "campaigns"],
     queryFn: ({ signal }) => getPublicCampaigns(apiUrl, signal),
     enabled: Boolean(apiUrl),
   });
+  return useLocalizedQuery(query);
+}
+
+/**
+ * The catalog in the shell's language. Titles, descriptions, durations and content notices
+ * come from the campaign's translation sidecar; the cached query data stays the server's
+ * English, so the language switch never refetches.
+ */
+function useLocalizedQuery<
+  T extends { data?: { campaigns: readonly BrowserCampaign[] } },
+>(query: T): T {
+  const { locale } = useLocale();
+  const campaigns = useLocalizedCatalog(query.data?.campaigns, locale);
+  const source = query.data;
+  const data = useMemo(
+    () => (source && campaigns ? { ...source, campaigns } : source),
+    [source, campaigns],
+  );
+  return data === source ? query : { ...query, data };
 }

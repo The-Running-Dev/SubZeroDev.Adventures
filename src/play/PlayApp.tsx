@@ -28,6 +28,7 @@ import {
   presentLabel,
   presentSnapshot,
   snapshotOf,
+  useLocalizedDemo,
   usePresentedState,
   type SceneSnapshot,
 } from "./localize";
@@ -175,6 +176,8 @@ export default function PlayApp(props: PlayerRouteProps = {}) {
   const { t } = useTranslation("play");
   const { apiUrl: configuredApiUrl } = useAccount();
   const [demo, setDemo] = useState<BrowserDemo>();
+  const { locale: shellLocale } = useLocale();
+  const shownDemo = useLocalizedDemo(demo, shellLocale);
   const [loadError, setLoadError] = useState<string>();
   // Bumped by the admin page's "Sync" to re-run the loader below. `demo` is deliberately
   // *not* cleared while a re-sync is in flight -- clearing it would drop the caller back
@@ -268,7 +271,7 @@ export default function PlayApp(props: PlayerRouteProps = {}) {
   return (
     <PlayAppReady
       {...props}
-      demo={demo}
+      demo={shownDemo ?? demo}
       syncing={syncing}
       syncError={syncError}
       lastSyncedAt={syncedAt ?? "—"}

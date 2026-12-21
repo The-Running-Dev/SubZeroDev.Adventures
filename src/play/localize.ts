@@ -7,6 +7,7 @@ import {
   type VerifiedSidecar,
 } from "@subzerodev/translate/core";
 import type { PlayAction, PlayState } from "./browser-client";
+import type { BrowserCampaign, BrowserDemo } from "./composition";
 
 /**
  * Presentation-only translation for the online play view. Nothing here reaches the engine,
@@ -195,4 +196,95 @@ export function usePresentedState(
     () => (state ? presentState(state, sidecar) : undefined),
     [state, sidecar],
   );
+}
+
+// ---------------------------------------------------------------------------
+// Library: the catalog block (title, description, duration, content notice)
+// ---------------------------------------------------------------------------
+
+const CATALOG_FIELDS = [
+  "title",
+  "description",
+  "duration",
+  "contentNotice",
+] as const;
+
+/** The source text of each catalog field, under the keys a sidecar uses for it. */
+function catalogSource(campaign: BrowserCampaign): Record<string, string> {
+  return Object.fromEntries(
+    CATALOG_FIELDS.map((field) => [`$catalog.${field}`, campaign[field]]),
+  );
+}
+
+/** Field by field: a field with no verified entry keeps its English text. */
+export function localizeCampaign(
+  campaign: BrowserCampaign,
+  sidecar: VerifiedSidecar | undefined,
+): BrowserCampaign {
+  if (!sidecar) return campaign;
+  const out: Record<string, unknown> = { ...campaign };
+  for (const field of CATALOG_FIELDS) {
+    const entry = sidecar.entries.get(`$catalog.${field}`);
+    if (entry && !entry.variants) out[field] = entry.text;
+  }
+  return out as unknown as BrowserCampaign;
+}
+
+/**
+ * The demo with its catalog shown in the chosen language. Ids, versions, kinds and every
+ * other field are the originals, so selection, links and saves are unaffected. The shelf
+ * shows English until a campaign's sidecar has loaded and verified.
+ */
+export function useLocalizedDemo(
+  demo: BrowserDemo | undefined,
+  locale: string,
+): BrowserDemo | undefined {
+  const [loaded, setLoaded] = useState<{
+    demo: BrowserDemo;
+    locale: string;
+    sidecars: ReadonlyMap<string, VerifiedSidecar | undefined>;
+  }>();
+
+  useEffect(() => {
+    if (!demo || locale === "en") return;
+    let current = true;
+    void Promise.all(
+      demo.catalog.map(async (campaign) => {
+        const file = await loadSidecarFile(campaign.campaignId, locale);
+        return [
+          campaign.campaignId,
+          verifySidecar(
+            file,
+            {
+              id: campaign.campaignId,
+              version: campaign.version,
+              strings: catalogSource(campaign),
+            },
+            locale,
+          ),
+        ] as const;
+      }),
+    ).then((pairs) => {
+      if (current) setLoaded({ demo, locale, sidecars: new Map(pairs) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [demo, locale]);
+
+  return useMemo(() => {
+    if (!demo || locale === "en") return demo;
+    if (loaded?.demo !== demo || loaded.locale !== locale) return demo;
+    const { sidecars } = loaded;
+    const localize = (campaign: BrowserCampaign) =>
+      localizeCampaign(campaign, sidecars.get(campaign.campaignId));
+    return {
+      ...demo,
+      catalog: demo.catalog.map(localize),
+      findCampaign: (id: string) => {
+        const found = demo.findCampaign(id);
+        return found && localize(found);
+      },
+    };
+  }, [demo, locale, loaded]);
 }

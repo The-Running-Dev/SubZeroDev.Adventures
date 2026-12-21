@@ -38,7 +38,7 @@ beforeAll(() => {
     const url = String(input);
     const sidecar = url.split("/translations/")[1];
     if (sidecar) {
-      sidecarRequests++;
+      if (sidecar.startsWith("bulgaria-bureaucracy")) sidecarRequests++;
       if (sidecarDelay)
         await new Promise((resolve) => setTimeout(resolve, sidecarDelay));
       return sidecars[sidecar]
@@ -180,5 +180,22 @@ describe("translated scenes in the real play view", () => {
     } finally {
       sidecars["bulgaria-bureaucracy.bg.json"] = bureaucracyBg;
     }
+  });
+
+  it("shows library titles and descriptions per field, English where no translation exists", async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "bg");
+    const user = userEvent.setup();
+    render(<PlayApp />);
+    const card = await screen.findByRole("button", { name: /Бюрокрацията/ });
+    await user.click(card);
+    expect(
+      screen.getByText(/Общински случай през кадастъра/),
+    ).toBeInTheDocument();
+    // No Bulgarian duration was authored, so that field keeps its English text.
+    expect(card.textContent).toMatch(/10–15 min per route/);
+    // A campaign with no sidecar stays English.
+    expect(
+      screen.getAllByRole("button", { name: /Saki|Lucifer/ }).length,
+    ).toBeGreaterThan(0);
   });
 });

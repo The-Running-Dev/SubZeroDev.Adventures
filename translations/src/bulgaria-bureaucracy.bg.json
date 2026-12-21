@@ -103,6 +103,8 @@
     "bureaucracy.achievement_supervisor_route_event_1a.name": "Found: обещанието на супервайзора",
     "bureaucracy.achievement_supervisor_route_event_1b.name": "Found: обещанието на супервайзора",
     "bureaucracy.achievement_supervisor_route_event_2a.name": "Found: обещанието на супервайзора",
-    "bureaucracy.achievement_supervisor_route_event_2b.name": "Found: обещанието на супервайзора"
+    "bureaucracy.achievement_supervisor_route_event_2b.name": "Found: обещанието на супервайзора",
+    "$catalog.title": "Бюрокрацията",
+    "$catalog.description": "Общински случай през кадастъра, данъчната служба, регистъра, архива, нотариуса, бюрото за преводи — и, в лош ден, един напълно объркан одитор от Европейската комисия."
   }
 }

@@ -55,7 +55,12 @@ describe("persistent responsive shell", () => {
       "bg",
     );
     expect(container.querySelector(".scene-region")).toBe(scene);
-    expect(scene?.querySelector(".scene-body")?.textContent).toBe(prose);
+    // The same scene element stays in place; only its prose is presented in Bulgarian.
+    await expect
+      .poll(() => scene?.querySelector(".scene-body")?.textContent)
+      .toMatch(/Пристигате в общината/);
+    expect(prose).toMatch(/You arrive at the municipality/);
+    expect(container.querySelector(".scene-region")).toBe(scene);
     expect(screen.getByRole("combobox", { name: "Език" })).toHaveValue("bg");
     assertNoHorizontalOverflow();
     expect(

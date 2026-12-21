@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   presentTemplate,
+  type PresentedText,
   verifySidecar,
   type Origin,
   type VerifiedSidecar,
@@ -17,6 +18,58 @@ export interface PresentedState {
   readonly text: string;
   readonly origin: Origin;
   readonly actions: readonly PlayAction[];
+  /** The session's string table with plain translated entries (stat labels, ...) laid over it. */
+  readonly strings: PlayState["strings"];
+  readonly sidecar: VerifiedSidecar | undefined;
+}
+
+/**
+ * Everything needed to present a past scene later in another language: the raw key, the
+ * text the engine rendered, and the bindings of that frame. History keeps these instead of
+ * resolved wording, so it follows the language switch like the live scene does.
+ */
+export interface SceneSnapshot {
+  readonly textKey: string;
+  readonly text: string;
+  readonly bindings: Readonly<Record<string, string>>;
+}
+
+export function snapshotOf(state: PlayState): SceneSnapshot {
+  return {
+    textKey: state.scene.body.textKey,
+    text: state.scene.body.text,
+    bindings: visibleBindings(state),
+  };
+}
+
+export function presentSnapshot(
+  snapshot: SceneSnapshot,
+  strings: PlayState["strings"],
+  sidecar: VerifiedSidecar | undefined,
+): PresentedText {
+  const template = Object.hasOwn(strings, snapshot.textKey)
+    ? strings[snapshot.textKey]
+    : undefined;
+  return template === undefined
+    ? { text: snapshot.text, origin: "source" }
+    : presentTemplate(
+        snapshot.textKey,
+        template,
+        snapshot.text,
+        snapshot.bindings,
+        sidecar,
+      );
+}
+
+/** A plain label (no tokens, no phrase variants) from the sidecar, else what was resolved. */
+export function presentLabel(
+  key: string | undefined,
+  current: string,
+  sidecar: VerifiedSidecar | undefined,
+): string {
+  if (key === undefined) return current;
+  const entry = sidecar?.entries.get(key);
+  return entry && !entry.variants ? entry.text : current;
 }
 
 /** The visible variables of the current frame, which is all a template may bind to. */
@@ -38,37 +91,34 @@ export function presentState(
   state: PlayState,
   sidecar: VerifiedSidecar | undefined,
 ): PresentedState {
-  const { textKey, text } = state.scene.body;
-  if (!sidecar) return { text, origin: "source", actions: state.actions };
-
-  const template = Object.hasOwn(state.strings, textKey)
-    ? state.strings[textKey]
-    : undefined;
-  const scene =
-    template === undefined
-      ? { text, origin: "source" as const }
-      : presentTemplate(
-          textKey,
-          template,
-          text,
-          visibleBindings(state),
-          sidecar,
-        );
-
-  const label = (key: string | undefined, current: string): string => {
-    if (key === undefined) return current;
-    const entry = sidecar.entries.get(key);
-    return entry && !entry.variants ? entry.text : current;
-  };
+  const { text } = state.scene.body;
+  if (!sidecar) {
+    return {
+      text,
+      origin: "source",
+      actions: state.actions,
+      strings: state.strings,
+      sidecar,
+    };
+  }
+  const scene = presentSnapshot(snapshotOf(state), state.strings, sidecar);
+  const strings = { ...state.strings };
+  for (const [key, entry] of sidecar.entries) {
+    if (!entry.variants && !/\{[a-zA-Z_]/.test(entry.text)) {
+      strings[key] = entry.text;
+    }
+  }
   return {
     text: scene.text,
     origin: scene.origin,
+    strings,
+    sidecar,
     actions: state.actions.map((action) => ({
       ...action,
-      label: label(action.labelKey, action.label),
+      label: presentLabel(action.labelKey, action.label, sidecar),
       ...(action.reason === undefined
         ? {}
-        : { reason: label(action.reasonKey, action.reason) }),
+        : { reason: presentLabel(action.reasonKey, action.reason, sidecar) }),
     })),
   };
 }

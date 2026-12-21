@@ -1,0 +1,33 @@
+{
+  "$comment": "Draft Bulgarian for the Getting Started opening and its first_take branch. Written by Claude, not yet reviewed by a Bulgarian reader.",
+  "origin": "machine",
+  "entries": {
+    "getting-started.start.text": "Добре дошли в SubZeroDev.Adventures.\n\nВероятно това изисква обяснение.",
+    "getting-started.start.choice_explain": "Какво, по дяволите, е това?",
+    "getting-started.start.choice_skip": "Пропусни въведението...",
+    "getting-started.explain_engine.choice_continue": "Продължавай.",
+    "getting-started.explain_engine.choice_skip": "Пропусни въведението...",
+    "getting-started.branching_demo.text": "Енджинът позволява на историята да се разклонява според избора ти. Ето едно разклонение. Няма значение накъде ще тръгнеш.",
+    "getting-started.branching_demo.choice_powerful": "Звучи невероятно мощно.",
+    "getting-started.branching_demo.choice_complicated": "Звучи излишно сложно.",
+    "getting-started.branching_demo.choice_skip": "Пропусни въведението...",
+    "getting-started.branch_converge.text": {
+      "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи {first_take}. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)",
+      "values": {
+        "first_take": { "powerful": "мощно", "complicated": "сложно" }
+      },
+      "variants": [
+        {
+          "when": { "first_take": "powerful" },
+          "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи невероятно мощно. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)"
+        },
+        {
+          "when": { "first_take": "complicated" },
+          "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи излишно сложно. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)"
+        }
+      ]
+    },
+    "getting-started.branch_converge.choice_continue": "Продължи.",
+    "getting-started.branch_converge.choice_skip": "Пропусни въведението..."
+  }
+}

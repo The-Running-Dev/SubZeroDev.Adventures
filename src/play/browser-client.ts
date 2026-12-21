@@ -13,8 +13,11 @@ import type {
 export interface PlayAction {
   readonly id: string;
   readonly label: string;
+  /** The string keys `label` and `reason` were resolved from, for presentation-only localization. */
+  readonly labelKey?: string;
   readonly available: boolean;
   readonly reason?: string;
+  readonly reasonKey?: string;
 }
 
 export interface PlayState {
@@ -152,10 +155,12 @@ export class BrowserClient {
       actions: scene.actions.map((action) => ({
         id: action.id,
         label: strings[action.labelKey] ?? "Unavailable action",
+        labelKey: action.labelKey,
         available: action.available,
         ...(action.reasonKey === undefined
           ? {}
           : {
+              reasonKey: action.reasonKey,
               reason:
                 strings[action.reasonKey] ?? "This action is not available.",
             }),

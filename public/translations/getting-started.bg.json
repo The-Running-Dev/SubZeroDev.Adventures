@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "sourceLocale": "en",
+  "targetLocale": "bg",
+  "content": {
+    "id": "getting-started",
+    "version": "1.0.0"
+  },
+  "entries": {
+    "getting-started.start.text": {
+      "text": "Добре дошли в SubZeroDev.Adventures.\n\nВероятно това изисква обяснение.",
+      "origin": "machine",
+      "source": "182846f4f2e8c8"
+    },
+    "getting-started.start.choice_explain": {
+      "text": "Какво, по дяволите, е това?",
+      "origin": "machine",
+      "source": "0df3ff0e5f6c35"
+    },
+    "getting-started.start.choice_skip": {
+      "text": "Пропусни въведението...",
+      "origin": "machine",
+      "source": "1ace183be3ec6d"
+    },
+    "getting-started.explain_engine.choice_continue": {
+      "text": "Продължавай.",
+      "origin": "machine",
+      "source": "1c9eda3464596b"
+    },
+    "getting-started.explain_engine.choice_skip": {
+      "text": "Пропусни въведението...",
+      "origin": "machine",
+      "source": "1ace183be3ec6d"
+    },
+    "getting-started.branching_demo.text": {
+      "text": "Енджинът позволява на историята да се разклонява според избора ти. Ето едно разклонение. Няма значение накъде ще тръгнеш.",
+      "origin": "machine",
+      "source": "03c6cc10e003d4"
+    },
+    "getting-started.branching_demo.choice_powerful": {
+      "text": "Звучи невероятно мощно.",
+      "origin": "machine",
+      "source": "10b867156277f7"
+    },
+    "getting-started.branching_demo.choice_complicated": {
+      "text": "Звучи излишно сложно.",
+      "origin": "machine",
+      "source": "1e4968f2e93b5d"
+    },
+    "getting-started.branching_demo.choice_skip": {
+      "text": "Пропусни въведението...",
+      "origin": "machine",
+      "source": "1ace183be3ec6d"
+    },
+    "getting-started.branch_converge.text": {
+      "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи {first_take}. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)",
+      "values": {
+        "first_take": {
+          "powerful": "мощно",
+          "complicated": "сложно"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "first_take": "powerful"
+          },
+          "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи невероятно мощно. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)"
+        },
+        {
+          "when": {
+            "first_take": "complicated"
+          },
+          "text": "И двата пътя водят дотук.\n\nВиждаш ли? Избори.\n\n(Каза, че това звучи излишно сложно. Ще го запомним — състоянието се пази през целия ход на играта, не само в избора, в който си го направил.)"
+        }
+      ],
+      "origin": "machine",
+      "source": "1bcd174384d4fc"
+    },
+    "getting-started.branch_converge.choice_continue": {
+      "text": "Продължи.",
+      "origin": "machine",
+      "source": "1b47aa78cbe580"
+    },
+    "getting-started.branch_converge.choice_skip": {
+      "text": "Пропусни въведението...",
+      "origin": "machine",
+      "source": "1ace183be3ec6d"
+    }
+  }
+}

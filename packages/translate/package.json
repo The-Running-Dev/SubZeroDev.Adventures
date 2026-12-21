@@ -1,0 +1,20 @@
+{
+  "name": "@subzerodev/translate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable on-demand translation: authored and generated text, token-safe, provider-independent.",
+  "exports": {
+    "./core": "./src/core/index.ts",
+    "./react": "./src/react/index.tsx",
+    "./server": "./src/server/index.ts"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}

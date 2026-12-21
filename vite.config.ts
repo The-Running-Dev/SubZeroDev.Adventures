@@ -58,9 +58,27 @@ function previewReload(): Plugin {
   };
 }
 
+// The translation package is an internal workspace directory (packages/translate), consumed
+// from source through these aliases and the matching `paths` in tsconfig.app.json.
+export const translateAliases = {
+  "@subzerodev/translate/core": resolve(
+    projectRoot,
+    "packages/translate/src/core/index.ts",
+  ),
+  "@subzerodev/translate/react": resolve(
+    projectRoot,
+    "packages/translate/src/react/index.tsx",
+  ),
+  "@subzerodev/translate/server": resolve(
+    projectRoot,
+    "packages/translate/src/server/index.ts",
+  ),
+};
+
 // https://vite.dev/config/
 export default defineConfig({
   build: { manifest: true },
+  resolve: { alias: translateAliases },
   plugins: [react(), previewReload(), pwaShell()],
   server: { fs: { allow: [projectRoot, resolve(projectRoot, "engine")] } },
   test: {
@@ -84,6 +102,7 @@ export default defineConfig({
     include: [
       "src/**/*.test.{ts,tsx}",
       "shared/**/*.test.{ts,tsx}",
+      "packages/**/*.test.{ts,tsx}",
       ".github/workflows/**/*.test.{ts,tsx}",
     ],
     exclude: ["**/*.browser.test.{ts,tsx}"],

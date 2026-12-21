@@ -92,8 +92,25 @@ describe("translated scenes in the real play view", () => {
     await waitFor(() => expect(sceneText()).not.toMatch(/Ръкописна бележка/));
     expect(sceneText()).toMatch(/[а-я]/i);
 
+    // Stat labels, the last-command line and the travel log follow the language too.
+    expect(document.querySelector(".status-console")?.textContent).toMatch(
+      /Документи/,
+    );
+    expect(document.querySelector(".arrival-receipt")?.textContent).toMatch(
+      /Изчакайте общинския/,
+    );
+    expect(document.querySelector(".journey-log")?.textContent).toMatch(
+      /Пристигате в общината/,
+    );
+
     await user.selectOptions(language(), "en");
     await waitFor(() => expect(sceneText()).not.toMatch(/[а-я]{4}/i));
+    expect(document.querySelector(".journey-log")?.textContent).toMatch(
+      /You arrive at the municipality/,
+    );
+    expect(document.querySelector(".arrival-receipt")?.textContent).toMatch(
+      /Wait for the municipal registry|municipal/i,
+    );
     expect(english.length).toBeGreaterThan(0);
   });
 

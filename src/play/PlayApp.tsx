@@ -24,7 +24,13 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useLocale } from "../app/locale/useLocale";
-import { usePresentedState } from "./localize";
+import {
+  presentLabel,
+  presentSnapshot,
+  snapshotOf,
+  usePresentedState,
+  type SceneSnapshot,
+} from "./localize";
 import { useTheme } from "../app/providers/ThemeProvider";
 import { useAccount } from "../app/providers/AccountProvider";
 import { usePlayerShell } from "../app/playerShell";
@@ -80,6 +86,12 @@ const cabinetThemes: Readonly<Record<string, { accent: string }>> = {
 /** A permanent, shareable link that loads a campaign directly -- no click-through required. */
 function permalinkFor(campaignId: string): string {
   return `${window.location.origin}/play/${encodeURIComponent(campaignId)}`;
+}
+
+interface JourneyRecord {
+  readonly choice?: string;
+  readonly choiceKey?: string;
+  readonly scene: SceneSnapshot;
 }
 
 function excerpt(text: string): string {
@@ -299,8 +311,12 @@ function PlayAppReady({
   const [selectedId, setSelectedId] = useState(demo.catalog[0]?.campaignId);
   const [message, setMessage] = useState<string>();
   const [saveFailed, setSaveFailed] = useState(false);
-  const [arrivalChoice, setArrivalChoice] = useState<string>();
-  const [journey, setJourney] = useState<readonly JourneyEntry[]>([]);
+  /** The command just taken, kept as its string key so it follows a language switch. */
+  const [arrival, setArrival] = useState<{ label: string; key?: string }>();
+  /** Past scenes as snapshots, not wording, for the same reason. */
+  const [journeyRecords, setJourneyRecords] = useState<
+    readonly JourneyRecord[]
+  >([]);
   const [busy, setBusy] = useState(false);
   /** Bumped on every game load and every return to the shelf, so the BBS prompt can clear its stale response/input independently of ordinary in-game state changes (choosing an action, selecting a disk). */
   const [bbsResetToken, setBbsResetToken] = useState(0);
@@ -338,6 +354,29 @@ function PlayAppReady({
   const { locale } = useLocale();
   /** What the player reads: the engine's scene and actions in the chosen language, ids untouched. */
   const shown = usePresentedState(state, campaignId, selected?.version, locale);
+  const arrivalLabel = arrival
+    ? presentLabel(arrival.key, arrival.label, shown?.sidecar)
+    : undefined;
+  const journey = useMemo<readonly JourneyEntry[]>(
+    () =>
+      journeyRecords.map((record) => ({
+        excerpt: excerpt(
+          state
+            ? presentSnapshot(record.scene, state.strings, shown?.sidecar).text
+            : record.scene.text,
+        ),
+        ...(record.choice === undefined
+          ? {}
+          : {
+              choice: presentLabel(
+                record.choiceKey,
+                record.choice,
+                shown?.sidecar,
+              ),
+            }),
+      })),
+    [journeyRecords, state, shown?.sidecar],
+  );
   const ended = state?.scene.status === "ended";
   const sceneText = state?.scene.body.text;
 
@@ -426,8 +465,8 @@ function PlayAppReady({
       if (runToken.current !== token) return;
       setState(next);
       setCampaignId(id);
-      setArrivalChoice(undefined);
-      setJourney([{ excerpt: excerpt(next.scene.body.text) }]);
+      setArrival(undefined);
+      setJourneyRecords([{ scene: snapshotOf(next) }]);
       setBbsResetToken((resetToken) => resetToken + 1);
       try {
         await client.save(next.sessionId);
@@ -454,8 +493,8 @@ function PlayAppReady({
       if (runToken.current !== token) return;
       setState(next);
       setCampaignId(id);
-      setArrivalChoice(undefined);
-      setJourney([{ excerpt: excerpt(next.scene.body.text) }]);
+      setArrival(undefined);
+      setJourneyRecords([{ scene: snapshotOf(next) }]);
       setBbsResetToken((resetToken) => resetToken + 1);
     } catch (error) {
       if (runToken.current === token)
@@ -477,9 +516,8 @@ function PlayAppReady({
   async function choose(id: string) {
     if (!state) return;
     const token = runToken.current;
-    const resolvedLabel = state.actions.find(
-      (action) => action.id === id,
-    )?.label;
+    const chosen = state.actions.find((action) => action.id === id);
+    const resolvedLabel = chosen?.label;
     setBusy(true);
     setMessage(undefined);
     setSaveFailed(false);
@@ -490,12 +528,13 @@ function PlayAppReady({
       if (!next.result.ok) setMessage("rejected");
       else {
         if (resolvedLabel) {
-          setArrivalChoice(resolvedLabel);
-          setJourney((current) => [
+          setArrival({ label: resolvedLabel, key: chosen?.labelKey });
+          setJourneyRecords((current) => [
             ...current,
             {
               choice: resolvedLabel,
-              excerpt: excerpt(next.state.scene.body.text),
+              choiceKey: chosen?.labelKey,
+              scene: snapshotOf(next.state),
             },
           ]);
         }
@@ -522,8 +561,8 @@ function PlayAppReady({
     setCampaignId(undefined);
     setMessage(undefined);
     setSaveFailed(false);
-    setArrivalChoice(undefined);
-    setJourney([]);
+    setArrival(undefined);
+    setJourneyRecords([]);
     setBusy(false);
     setBbsResetToken((token) => token + 1);
     onClose?.();
@@ -908,7 +947,7 @@ function PlayAppReady({
                     regionRef={sceneRegion}
                     theme={displayTheme}
                   />
-                  <ArrivalReceipt arrivalChoice={arrivalChoice} />
+                  <ArrivalReceipt arrivalChoice={arrivalLabel} />
                   <div className="ending-controls">
                     <p className="ending-placard">
                       {t("playerExtras:concluded")}
@@ -946,7 +985,7 @@ function PlayAppReady({
                     regionRef={sceneRegion}
                     theme={displayTheme}
                   />
-                  <ArrivalReceipt arrivalChoice={arrivalChoice} />
+                  <ArrivalReceipt arrivalChoice={arrivalLabel} />
                   <ActionDeck
                     actions={shown?.actions ?? state.actions}
                     busy={busy}
@@ -963,7 +1002,7 @@ function PlayAppReady({
               )}
             </article>
             <StatusConsole
-              state={state}
+              state={shown ? { ...state, strings: shown.strings } : state}
               selected={selected}
               journey={journey}
             />

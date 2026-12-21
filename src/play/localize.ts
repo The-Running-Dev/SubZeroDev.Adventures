@@ -241,17 +241,17 @@ function catalogSource(campaign: BrowserCampaign): Record<string, string> {
 }
 
 /** Field by field: a field with no verified entry keeps its English text. */
-export function localizeCampaign(
-  campaign: BrowserCampaign,
+export function localizeCampaign<T extends BrowserCampaign>(
+  campaign: T,
   sidecar: VerifiedSidecar | undefined,
-): BrowserCampaign {
+): T {
   if (!sidecar) return campaign;
-  const out: Record<string, unknown> = { ...campaign };
+  const out: Record<string, unknown> = { ...(campaign as BrowserCampaign) };
   for (const field of CATALOG_FIELDS) {
     const entry = sidecar.entries.get(`$catalog.${field}`);
     if (entry && !entry.variants) out[field] = entry.text;
   }
-  return out as unknown as BrowserCampaign;
+  return out as unknown as T;
 }
 
 /**

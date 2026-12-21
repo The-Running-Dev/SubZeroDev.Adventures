@@ -23,6 +23,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { useLocale } from "../app/locale/useLocale";
+import { usePresentedState } from "./localize";
 import { useTheme } from "../app/providers/ThemeProvider";
 import { useAccount } from "../app/providers/AccountProvider";
 import { usePlayerShell } from "../app/playerShell";
@@ -333,6 +335,9 @@ function PlayAppReady({
   const cabinetTheme = cabinetThemes[selected?.campaignId ?? ""];
   /** The landing wizard, full-screen and chromeless, rather than an ordinary story run. */
   const isOnboarding = campaignId === GETTING_STARTED_CAMPAIGN_ID;
+  const { locale } = useLocale();
+  /** What the player reads: the engine's scene and actions in the chosen language, ids untouched. */
+  const shown = usePresentedState(state, campaignId, selected?.version, locale);
   const ended = state?.scene.status === "ended";
   const sceneText = state?.scene.body.text;
 
@@ -899,7 +904,7 @@ function PlayAppReady({
                   <p className="scene-kicker">{t("complete")}</p>
                   <SceneRegion
                     key={sceneText}
-                    text={state.scene.body.text}
+                    text={shown?.text ?? state.scene.body.text}
                     regionRef={sceneRegion}
                     theme={displayTheme}
                   />
@@ -937,13 +942,13 @@ function PlayAppReady({
                   <p className="scene-kicker">{t("room")}</p>
                   <SceneRegion
                     key={sceneText}
-                    text={state.scene.body.text}
+                    text={shown?.text ?? state.scene.body.text}
                     regionRef={sceneRegion}
                     theme={displayTheme}
                   />
                   <ArrivalReceipt arrivalChoice={arrivalChoice} />
                   <ActionDeck
-                    actions={state.actions}
+                    actions={shown?.actions ?? state.actions}
                     busy={busy}
                     terminal={displayTheme === "bbs"}
                     bbsSigil={bbsSigil}

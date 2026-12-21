@@ -15,6 +15,7 @@ RUN npm ci --ignore-scripts
 COPY tsconfig*.json vite.config.ts index.html ./
 COPY src src
 COPY shared shared
+COPY packages packages
 COPY public public
 COPY scripts scripts
 ARG VITE_ENABLE_PWA=false

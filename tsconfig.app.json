@@ -6,6 +6,15 @@
     "module": "esnext",
     "types": ["vite/client"],
     "allowArbitraryExtensions": true,
+    "paths": {
+      "@subzerodev/translate/core": ["./packages/translate/src/core/index.ts"],
+      "@subzerodev/translate/react": [
+        "./packages/translate/src/react/index.tsx"
+      ],
+      "@subzerodev/translate/server": [
+        "./packages/translate/src/server/index.ts"
+      ]
+    },
     "skipLibCheck": true,
     "strict": true,
 
@@ -23,5 +32,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "shared"]
+  "include": ["src", "shared", "packages"]
 }

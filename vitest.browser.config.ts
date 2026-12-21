@@ -31,6 +31,22 @@ const visualBaselineSpec = "src/play/browser/visual-baseline.browser.test.tsx";
 // container and needs a system-Chromium override. That override does not apply here.
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@subzerodev/translate/core": resolve(
+        projectRoot,
+        "packages/translate/src/core/index.ts",
+      ),
+      "@subzerodev/translate/react": resolve(
+        projectRoot,
+        "packages/translate/src/react/index.tsx",
+      ),
+      "@subzerodev/translate/server": resolve(
+        projectRoot,
+        "packages/translate/src/server/index.ts",
+      ),
+    },
+  },
   server: { fs: { allow: [projectRoot, resolve(projectRoot, "engine")] } },
   // Pre-bundling the engine package (and its @noble/hashes dependency) mid-run triggers a
   // Vite dependency-optimizer reload that can flake a test run -- listing it here forces

@@ -29,10 +29,20 @@ const read = (path) => JSON.parse(readFileSync(`${root}${path}`, "utf8"));
 const campaign = read(`public/campaigns/${id}.json`);
 const authored = read(`translations/src/${id}.${locale}.json`);
 
+// Catalog fields are not in `strings`; they get `$catalog.*` keys so one sidecar covers the
+// library card as well as the story. The title is the campaign's own title string.
+const sourceStrings = {
+  ...campaign.strings,
+  "$catalog.title": campaign.strings[campaign.campaign.titleKey],
+  "$catalog.description": campaign.catalog.description,
+  "$catalog.duration": campaign.catalog.duration,
+  "$catalog.contentNotice": campaign.catalog.contentNotice,
+};
+
 const entries = {};
 const problems = [];
 for (const [key, raw] of Object.entries(authored.entries)) {
-  const source = campaign.strings[key];
+  const source = sourceStrings[key];
   if (source === undefined) {
     problems.push(`${key}: no such key`);
     continue;

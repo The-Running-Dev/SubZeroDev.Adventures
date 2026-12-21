@@ -51,8 +51,23 @@ export default defineConfig({
   // Pre-bundling the engine package (and its @noble/hashes dependency) mid-run triggers a
   // Vite dependency-optimizer reload that can flake a test run -- listing it here forces
   // the pre-bundle before any test starts.
+  //
+  // React and the libraries that import it are listed for the same reason: when the
+  // optimizer discovers `react-dom/client` or a React-using library mid-run, the reload
+  // leaves two copies of React in the page and a spec dies with "Invalid hook call".
   optimizeDeps: {
-    include: ["@the-running-dev/game-engine"],
+    include: [
+      "@the-running-dev/game-engine",
+      "react",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "react-dom",
+      "react-dom/client",
+      "react-router",
+      "react-i18next",
+      "i18next",
+      "@tanstack/react-query",
+    ],
   },
   test: {
     include: ["src/**/*.browser.test.{ts,tsx}"],

@@ -8,6 +8,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../app/App";
+import { textIdentity } from "@subzerodev/translate/core";
+import { clearSidecarCache } from "../../play/localize";
 import type { BrowserCampaign } from "../../play/composition";
 
 const campaign = (id: string, extra = {}): BrowserCampaign => ({
@@ -23,12 +25,32 @@ const campaign = (id: string, extra = {}): BrowserCampaign => ({
   endingCount: 2,
   ...extra,
 });
+const firstBg = {
+  formatVersion: 1,
+  sourceLocale: "en",
+  targetLocale: "bg",
+  content: { id: "First", version: "1" },
+  entries: {
+    "$catalog.title": {
+      text: "Първа",
+      origin: "machine",
+      source: textIdentity("First"),
+    },
+    "$catalog.description": {
+      text: "История първа",
+      origin: "machine",
+      source: textIdentity("Story First"),
+    },
+  },
+};
+let bgPublished = false;
 let member: boolean;
 let failStats: boolean;
 let failCatalog: boolean;
 let published: BrowserCampaign[];
 beforeEach(() => {
   member = false;
+  bgPublished = false;
   published = [];
   failStats = false;
   failCatalog = false;
@@ -39,7 +61,9 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      const path = new URL(String(input)).pathname;
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (bgPublished && path.endsWith("/translations/First.bg.json"))
+        return Response.json(firstBg);
       const payload: Record<string, unknown> = {
         "/api/me": {
           playerId: member ? "player-1" : null,
@@ -125,6 +149,7 @@ beforeEach(() => {
 // First 10 min ..."); only the selected disk's briefing carries the link that loads it.
 const disk = (title: string) => new RegExp(String.raw`\b${title}\b`);
 afterEach(() => {
+  clearSidecarCache();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -132,6 +157,16 @@ afterEach(() => {
 });
 
 describe("library home", () => {
+  it("shows catalog titles and descriptions in Bulgarian where a translation is published", async () => {
+    bgPublished = true;
+    localStorage.setItem("subzerodev.play.locale.v1", "bg");
+    render(<App apiUrl="https://api.test" />);
+    await waitFor(() =>
+      expect(screen.getAllByText(/Първа/).length).toBeGreaterThan(0),
+    );
+    // A campaign with no sidecar stays English.
+    expect(screen.getAllByText(/Latest/).length).toBeGreaterThan(0);
+  });
   it("shows public stats from the API, filters actual featured metadata and excludes hidden campaigns", async () => {
     const user = userEvent.setup();
     render(<App apiUrl="https://api.test" />);

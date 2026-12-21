@@ -22,12 +22,13 @@ it.each([320, 390, 1280])(
     (
       await screen.findByRole(
         "button",
-        { name: /The Bureaucracy/ },
+        { name: /The Bureaucracy|Бюрокрацията/ },
         { timeout: 10_000 },
       )
     ).click();
     await screen.findByRole("link", {
-      name: /Зареди избраното приключение.*The Bureaucracy/,
+      // The shelf localizes The Bureaucracy's title once its translation has loaded.
+      name: /Зареди избраното приключение.*Бюрокрацията/,
     });
     assertNoHorizontalOverflow();
     for (const control of document.querySelectorAll(

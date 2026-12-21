@@ -241,39 +241,39 @@ function catalogSource(campaign: BrowserCampaign): Record<string, string> {
 }
 
 /** Field by field: a field with no verified entry keeps its English text. */
-export function localizeCampaign(
-  campaign: BrowserCampaign,
+export function localizeCampaign<T extends BrowserCampaign>(
+  campaign: T,
   sidecar: VerifiedSidecar | undefined,
-): BrowserCampaign {
+): T {
   if (!sidecar) return campaign;
-  const out: Record<string, unknown> = { ...campaign };
+  const out: Record<string, unknown> = { ...(campaign as BrowserCampaign) };
   for (const field of CATALOG_FIELDS) {
     const entry = sidecar.entries.get(`$catalog.${field}`);
     if (entry && !entry.variants) out[field] = entry.text;
   }
-  return out as unknown as BrowserCampaign;
+  return out as unknown as T;
 }
 
 /**
- * The demo with its catalog shown in the chosen language. Ids, versions, kinds and every
- * other field are the originals, so selection, links and saves are unaffected. The shelf
- * shows English until a campaign's sidecar has loaded and verified.
+ * A list of catalog entries shown in the chosen language, whatever fetched it (the browser
+ * demo or the API). Ids, versions and every other field are the originals. Entries show
+ * English until their sidecar has loaded and verified.
  */
-export function useLocalizedDemo(
-  demo: BrowserDemo | undefined,
+export function useLocalizedCatalog<T extends BrowserCampaign>(
+  campaigns: readonly T[] | undefined,
   locale: string,
-): BrowserDemo | undefined {
+): readonly T[] | undefined {
   const [loaded, setLoaded] = useState<{
-    demo: BrowserDemo;
+    campaigns: readonly T[];
     locale: string;
     sidecars: ReadonlyMap<string, VerifiedSidecar | undefined>;
   }>();
 
   useEffect(() => {
-    if (!demo || locale === "en") return;
+    if (!campaigns || locale === "en") return;
     let current = true;
     void Promise.all(
-      demo.catalog.map(async (campaign) => {
+      campaigns.map(async (campaign) => {
         const sidecar = await loadSidecar(
           {
             id: campaign.campaignId,
@@ -285,26 +285,42 @@ export function useLocalizedDemo(
         return [campaign.campaignId, sidecar] as const;
       }),
     ).then((pairs) => {
-      if (current) setLoaded({ demo, locale, sidecars: new Map(pairs) });
+      if (current) setLoaded({ campaigns, locale, sidecars: new Map(pairs) });
     });
     return () => {
       current = false;
     };
-  }, [demo, locale]);
+  }, [campaigns, locale]);
 
   return useMemo(() => {
-    if (!demo || locale === "en") return demo;
-    if (loaded?.demo !== demo || loaded.locale !== locale) return demo;
-    const { sidecars } = loaded;
-    const localize = (campaign: BrowserCampaign) =>
-      localizeCampaign(campaign, sidecars.get(campaign.campaignId));
+    if (!campaigns || locale === "en") return campaigns;
+    if (loaded?.campaigns !== campaigns || loaded.locale !== locale)
+      return campaigns;
+    return campaigns.map((campaign) =>
+      localizeCampaign(campaign, loaded.sidecars.get(campaign.campaignId)),
+    );
+  }, [campaigns, locale, loaded]);
+}
+
+/**
+ * The demo with its catalog shown in the chosen language. Ids, versions, kinds and every
+ * other field are the originals, so selection, links and saves are unaffected.
+ */
+export function useLocalizedDemo(
+  demo: BrowserDemo | undefined,
+  locale: string,
+): BrowserDemo | undefined {
+  const catalog = useLocalizedCatalog(demo?.catalog, locale);
+  return useMemo(() => {
+    if (!demo || !catalog || catalog === demo.catalog) return demo;
+    const byId = new Map(catalog.map((c) => [c.campaignId, c]));
     return {
       ...demo,
-      catalog: demo.catalog.map(localize),
+      catalog,
       findCampaign: (id: string) => {
         const found = demo.findCampaign(id);
-        return found && localize(found);
+        return found && (byId.get(id) ?? found);
       },
     };
-  }, [demo, locale, loaded]);
+  }, [demo, catalog]);
 }

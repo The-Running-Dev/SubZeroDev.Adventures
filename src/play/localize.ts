@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   presentTemplate,
   type PresentedText,
+  type SidecarSource,
   verifySidecar,
   type Origin,
   type VerifiedSidecar,
@@ -124,6 +125,13 @@ export function presentState(
   };
 }
 
+/**
+ * The feed that publishes the campaigns publishes their translations too, so a translation
+ * ships with the English it was made from.
+ */
+const CONTENT_FEED_URL =
+  "https://the-running-dev.github.io/SubZeroDev.Adventures.Content/";
+
 const loaded = new Map<string, Promise<unknown>>();
 
 /** Drops fetched sidecar files; for tests that need a cold start. */
@@ -131,9 +139,8 @@ export function clearSidecarCache(): void {
   loaded.clear();
 }
 
-/** One fetch per campaign file and language; a missing or malformed file is just "no sidecar". */
-function loadSidecarFile(campaignId: string, locale: string): Promise<unknown> {
-  const url = `${import.meta.env.BASE_URL}translations/${encodeURIComponent(campaignId)}.${locale}.json`;
+/** One fetch per URL; a missing or malformed file is just "no sidecar". */
+function loadSidecarFile(url: string): Promise<unknown> {
   let pending = loaded.get(url);
   if (!pending) {
     pending = fetch(url)
@@ -142,6 +149,30 @@ function loadSidecarFile(campaignId: string, locale: string): Promise<unknown> {
     loaded.set(url, pending);
   }
   return pending;
+}
+
+/**
+ * A campaign's verified translation from this site's own copy and the feed's, entry by
+ * entry with the feed winning. The site's copy still covers what the feed has not
+ * translated, and offline play, where the feed is out of reach.
+ */
+async function loadSidecar(
+  source: SidecarSource,
+  locale: string,
+): Promise<VerifiedSidecar | undefined> {
+  const path = `translations/${encodeURIComponent(source.id)}.${locale}.json`;
+  const files = await Promise.all(
+    [import.meta.env.BASE_URL, CONTENT_FEED_URL].map((base) =>
+      loadSidecarFile(`${base}${path}`),
+    ),
+  );
+  const [own, feed] = files.map((file) => verifySidecar(file, source, locale));
+  if (!own || !feed) return feed ?? own;
+  return {
+    ...feed,
+    entries: new Map([...own.entries, ...feed.entries]),
+    rejected: [...own.rejected, ...feed.rejected],
+  };
 }
 
 /**
@@ -166,17 +197,11 @@ export function useSidecar(
   useEffect(() => {
     if (!campaignId || !version || !strings || locale === "en") return;
     let current = true;
-    void loadSidecarFile(campaignId, locale).then((file) => {
-      if (!current) return;
-      setResult({
-        key,
-        sidecar: verifySidecar(
-          file,
-          { id: campaignId, version, strings },
-          locale,
-        ),
-      });
-    });
+    void loadSidecar({ id: campaignId, version, strings }, locale).then(
+      (sidecar) => {
+        if (current) setResult({ key, sidecar });
+      },
+    );
     return () => {
       current = false;
     };
@@ -250,19 +275,15 @@ export function useLocalizedDemo(
     let current = true;
     void Promise.all(
       demo.catalog.map(async (campaign) => {
-        const file = await loadSidecarFile(campaign.campaignId, locale);
-        return [
-          campaign.campaignId,
-          verifySidecar(
-            file,
-            {
-              id: campaign.campaignId,
-              version: campaign.version,
-              strings: catalogSource(campaign),
-            },
-            locale,
-          ),
-        ] as const;
+        const sidecar = await loadSidecar(
+          {
+            id: campaign.campaignId,
+            version: campaign.version,
+            strings: catalogSource(campaign),
+          },
+          locale,
+        );
+        return [campaign.campaignId, sidecar] as const;
       }),
     ).then((pairs) => {
       if (current) setLoaded({ demo, locale, sidecars: new Map(pairs) });

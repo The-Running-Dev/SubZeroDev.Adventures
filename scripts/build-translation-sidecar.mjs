@@ -6,7 +6,7 @@
  *
  * Reads public/campaigns/<id>.json for the exact content id, version and source text, then
  * translations/src/<id>.<locale>.json (authored) and translations/generated/<id>.<locale>.json
- * (machine, from scripts/translate-missing.mjs); either may be absent, and authored wins.
+ * (machine, from `npm run translate` in SubZeroDev.Adventures.Content); either may be absent, and authored wins.
  * A generated entry made from English that has since changed is dropped as stale. Writes
  * public/translations/<id>.<locale>.json. Each entry records the identity of the source text
  * it was made from, so a later edit to the English makes the entry stale instead of wrong.

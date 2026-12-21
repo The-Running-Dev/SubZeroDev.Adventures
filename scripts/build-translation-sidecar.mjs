@@ -4,14 +4,16 @@
  *
  *   node scripts/build-translation-sidecar.mjs <campaign-id> <locale>
  *
- * Reads public/campaigns/<id>.json for the exact content id, version and source text, and
- * translations/src/<id>.<locale>.json for the target text. Writes
+ * Reads public/campaigns/<id>.json for the exact content id, version and source text, then
+ * translations/src/<id>.<locale>.json (authored) and translations/generated/<id>.<locale>.json
+ * (machine, from scripts/translate-missing.mjs); either may be absent, and authored wins.
+ * A generated entry made from English that has since changed is dropped as stale. Writes
  * public/translations/<id>.<locale>.json. Each entry records the identity of the source text
  * it was made from, so a later edit to the English makes the entry stale instead of wrong.
  * Entries with a missing key, a broken token or a bad variant are refused, not written.
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   checkPlaceholders,
@@ -27,7 +29,12 @@ if (!id || !locale)
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => JSON.parse(readFileSync(`${root}${path}`, "utf8"));
 const campaign = read(`public/campaigns/${id}.json`);
-const authored = read(`translations/src/${id}.${locale}.json`);
+const optional = (path) =>
+  existsSync(`${root}${path}`)
+    ? read(path)
+    : { origin: "authored", entries: {} };
+const authored = optional(`translations/src/${id}.${locale}.json`);
+const generated = optional(`translations/generated/${id}.${locale}.json`);
 
 // Catalog fields are not in `strings`; they get `$catalog.*` keys so one sidecar covers the
 // library card as well as the story. The title is the campaign's own title string.
@@ -41,6 +48,19 @@ const sourceStrings = {
 
 const entries = {};
 const problems = [];
+let stale = 0;
+for (const [key, raw] of Object.entries(generated.entries)) {
+  const source = sourceStrings[key];
+  if (source === undefined || raw.source !== textIdentity(source)) {
+    stale++;
+    continue;
+  }
+  if (!checkPlaceholders(source, raw.text).ok) {
+    problems.push(`${key} (generated): broken placeholder`);
+    continue;
+  }
+  entries[key] = { text: raw.text, origin: "machine", source: raw.source };
+}
 for (const [key, raw] of Object.entries(authored.entries)) {
   const source = sourceStrings[key];
   if (source === undefined) {
@@ -80,4 +100,6 @@ writeFileSync(
   `${root}public/translations/${id}.${locale}.json`,
   `${JSON.stringify(sidecar, null, 1)}\n`,
 );
-console.log(`${id}.${locale}: ${Object.keys(entries).length} entries`);
+console.log(
+  `${id}.${locale}: ${Object.keys(entries).length} entries${stale ? `, ${stale} stale generated entries dropped` : ""}`,
+);

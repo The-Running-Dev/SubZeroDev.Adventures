@@ -32,6 +32,8 @@ const sidecars: Record<string, unknown> = {
 const originalFetch = globalThis.fetch;
 let sidecarDelay = 0;
 let sidecarRequests = 0;
+// What the content feed serves, apart from the site's own copies.
+let feedSidecars: Record<string, unknown> = {};
 
 beforeAll(() => {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -41,8 +43,9 @@ beforeAll(() => {
       if (sidecar.startsWith("bulgaria-bureaucracy")) sidecarRequests++;
       if (sidecarDelay)
         await new Promise((resolve) => setTimeout(resolve, sidecarDelay));
-      return sidecars[sidecar]
-        ? new Response(JSON.stringify(sidecars[sidecar]))
+      const served = url.startsWith("https://") ? feedSidecars : sidecars;
+      return served[sidecar]
+        ? new Response(JSON.stringify(served[sidecar]))
         : new Response("", { status: 404 });
     }
     const body = campaigns[url.split("/campaigns/")[1] ?? ""];
@@ -59,6 +62,7 @@ beforeEach(() => {
   localStorage.setItem("subzerodev.play.theme.v1", "dos");
   sidecarDelay = 0;
   sidecarRequests = 0;
+  feedSidecars = {};
   clearSidecarCache();
 });
 afterEach(() => localStorage.removeItem(LOCALE_STORAGE_KEY));
@@ -168,7 +172,28 @@ describe("translated scenes in the real play view", () => {
     await user.selectOptions(language(), "en");
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(sceneText()).toMatch(/handwritten/i);
-    expect(sidecarRequests).toBe(1);
+    // Once from the site and once from the feed, never again.
+    expect(sidecarRequests).toBe(2);
+  });
+
+  it("prefers the feed's entry and keeps the site's for the rest", async () => {
+    const key = "bureaucracy.municipality.text";
+    feedSidecars["bulgaria-bureaucracy.bg.json"] = {
+      ...bureaucracyBg,
+      entries: {
+        [key]: { ...bureaucracyBg.entries[key], text: "Текст от емисията" },
+      },
+    };
+    localStorage.setItem(LOCALE_STORAGE_KEY, "bg");
+    render(<PlayApp initialCampaignId="bulgaria-bureaucracy" />);
+    await waitForScene(/Текст от емисията/);
+    expect(
+      screen.getByRole("button", {
+        name: new RegExp(
+          bureaucracyBg.entries["bureaucracy.municipality.choice_wait"].text,
+        ),
+      }),
+    ).toBeTruthy();
   });
 
   it("falls back quietly when the sidecar is missing", async () => {

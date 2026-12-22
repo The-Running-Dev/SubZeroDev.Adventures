@@ -13,6 +13,7 @@ import {
 } from "vitest";
 import PlayApp from "./PlayApp";
 import { clearSidecarCache } from "./localize";
+import { textIdentity } from "@subzerodev/translate/core";
 import { LOCALE_STORAGE_KEY } from "../app/locale/locale";
 import bureaucracyBg from "../../public/translations/bulgaria-bureaucracy.bg.json";
 import gettingStartedBg from "../../public/translations/getting-started.bg.json";
@@ -147,6 +148,29 @@ describe("translated scenes in the real play view", () => {
       localStorage.clear();
       localStorage.setItem("subzerodev.play.onboarding-seen.v1", "1");
     }
+  });
+
+  it("titles the hidden Getting Started page in Bulgarian", async () => {
+    localStorage.setItem(LOCALE_STORAGE_KEY, "bg");
+    const source = campaigns["getting-started.json"] as {
+      campaign: { titleKey: string };
+      strings: Record<string, string>;
+    };
+    feedSidecars["getting-started.bg.json"] = {
+      ...gettingStartedBg,
+      entries: {
+        ...gettingStartedBg.entries,
+        "$catalog.title": {
+          text: "Първи стъпки",
+          origin: "machine",
+          source: textIdentity(source.strings[source.campaign.titleKey]!),
+        },
+      },
+    };
+    render(<PlayApp initialCampaignId="getting-started" />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Първи стъпки" }),
+    ).toBeTruthy();
   });
 
   it("keeps the engine's English where the sidecar does not cover a scene", async () => {

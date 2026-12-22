@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +8,9 @@ import { ResourceState } from "../components/ResourceState";
 import { SceneRegion } from "../features/play/SceneRegion";
 import { ActionDeck } from "../features/play/ActionDeck";
 import { usePlayerShell } from "../app/playerShell";
+import { useLocale } from "../app/locale/useLocale";
+import { presentState, useSidecar } from "../play/localize";
+import type { PlayState } from "../play/browser-client";
 import { useTheme } from "../app/providers/ThemeProvider";
 import { useOfflineShellReady } from "./shell";
 import { useOfflineScope } from "./identity";
@@ -79,6 +82,43 @@ function OfflineContent({
     active: Boolean(active),
     title: active?.download.bundle.portable.catalog.title,
   });
+  const { locale } = useLocale();
+  /** The recovered frame in the shape the online player presents, so offline play reads the same. */
+  const frameState = useMemo<PlayState | undefined>(
+    () =>
+      frame && active
+        ? ({
+            sessionId: active.id,
+            scene: frame.scene,
+            strings: frame.strings,
+            view: {},
+            actions: frame.scene.actions.map((action) => ({
+              id: action.id,
+              label: frame.strings[action.labelKey] ?? action.id,
+              labelKey: action.labelKey,
+              available: action.available,
+              ...(action.reasonKey
+                ? {
+                    reason: frame.strings[action.reasonKey],
+                    reasonKey: action.reasonKey,
+                  }
+                : {}),
+            })),
+          } as unknown as PlayState)
+        : undefined,
+    [frame, active],
+  );
+  const portable = active?.download.bundle.portable;
+  const sidecar = useSidecar(
+    frameState,
+    portable?.campaign.id,
+    portable?.campaign.version,
+    locale,
+  );
+  const shown = useMemo(
+    () => (frameState ? presentState(frameState, sidecar) : undefined),
+    [frameState, sidecar],
+  );
   useEffect(() => {
     if (frame) region.current?.focus({ preventScroll: true });
   }, [frame]);
@@ -239,18 +279,16 @@ function OfflineContent({
           {frame && (
             <div className="offline-player">
               <SceneRegion
-                text={frame.scene.body.text}
+                text={shown?.text ?? frame.scene.body.text}
                 regionRef={region}
                 theme={theme}
               />
               <ActionDeck
-                actions={frame.scene.actions.map((action) => ({
+                actions={(shown?.actions ?? []).map((action) => ({
                   id: action.id,
-                  label: frame.strings[action.labelKey] ?? action.id,
+                  label: action.label,
                   available: action.available,
-                  reason: action.reasonKey
-                    ? frame.strings[action.reasonKey]
-                    : undefined,
+                  reason: action.reason,
                 }))}
                 busy={Boolean(busy)}
                 terminal={false}

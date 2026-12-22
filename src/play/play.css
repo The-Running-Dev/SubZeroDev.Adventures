@@ -1528,6 +1528,15 @@
   margin-bottom: 1rem;
 }
 
+/* Generated text cannot go through i18next, so the Bulgarian wording lives beside the English. */
+:lang(bg) .archive::before {
+  content: "SUBZERO STORY SYSTEM v2.0  //  640K OK  //  ГОТОВ_";
+}
+
+[data-theme="bbs"]:lang(bg) .archive::before {
+  content: "══ SUBZERO ТЕРМИНАЛ · ВЪЗЕЛ 1 · 2400 БОД · ПИШИ ? ЗА ПОМОЩ ══";
+}
+
 [data-theme="bbs"] .archive h1,
 [data-theme="bbs"] .cabinet h1 {
   font-size: 1.15rem;

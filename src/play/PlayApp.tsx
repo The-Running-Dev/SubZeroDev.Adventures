@@ -28,6 +28,7 @@ import {
   presentLabel,
   presentSnapshot,
   snapshotOf,
+  useLocalizedCatalog,
   useLocalizedDemo,
   usePresentedState,
   type SceneSnapshot,
@@ -350,11 +351,15 @@ function PlayAppReady({
   /** A `?campaign=` link auto-starts once, on the initial mount -- not on every re-render. */
   const autoStarted = useRef(false);
 
-  const selected = demo.findCampaign((state ? campaignId : selectedId) ?? "");
+  const { locale } = useLocale();
+  const found = demo.findCampaign((state ? campaignId : selectedId) ?? "");
+  // A hidden campaign (the getting-started wizard) is not in the shelf's localized catalog, so
+  // its title would stay English; localize the one in front of the player directly.
+  const foundList = useMemo(() => (found ? [found] : undefined), [found]);
+  const selected = useLocalizedCatalog(foundList, locale)?.[0] ?? found;
   const cabinetTheme = cabinetThemes[selected?.campaignId ?? ""];
   /** The landing wizard, full-screen and chromeless, rather than an ordinary story run. */
   const isOnboarding = campaignId === GETTING_STARTED_CAMPAIGN_ID;
-  const { locale } = useLocale();
   /** What the player reads: the engine's scene and actions in the chosen language, ids untouched. */
   const shown = usePresentedState(state, campaignId, selected?.version, locale);
   const arrivalLabel = arrival

@@ -148,6 +148,10 @@ export function createRemoteSessionStore(
         body: JSON.stringify({ expectedSavedAt }),
       }).then(() => undefined),
 
+    // The server has no route for it, and nothing in the client calls it.
+    deleteSession: () =>
+      Promise.reject(new SessionStoreError("deleteSession", "storage_failure")),
+
     branchSession: (sessionId, atActionCount) =>
       postJson<SessionHandle>(baseUrl, `/api/sessions/${sessionId}/branch`, {
         atSeq: atActionCount,
@@ -276,5 +280,7 @@ export function createContractSessionStore(baseUrl: string): SessionStore {
   const deleteSave = methods["deleteSave"]!;
   methods["deleteSave"] = (...args) =>
     deleteSave(...args).then(() => undefined);
+  methods["deleteSession"] = () =>
+    Promise.reject(new SessionStoreError("deleteSession", "storage_failure"));
   return methods as unknown as SessionStore;
 }

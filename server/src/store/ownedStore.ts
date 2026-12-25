@@ -291,6 +291,11 @@ export function ownedStore(
       await assertSaveOwned(pool, saveId, playerId, "deleteSave");
       return store.deleteSave(playerId, saveId, expectedSavedAt);
     },
+    // Serves no content, so it is owner-checked only, like `deleteSave`. No route calls it yet.
+    async deleteSession(sessionId) {
+      await assertSessionOwned(pool, sessionId, playerId, "deleteSession");
+      return store.deleteSession(sessionId, playerId);
+    },
     branchSession: (sessionId, atActionCount) =>
       derived("sessions", sessionId, "branchSession", () =>
         store.branchSession(sessionId, atActionCount),

@@ -426,6 +426,18 @@ export function createPostgresPersistence(
         counters.writes += 1;
         recordBlob(counters.writtenBlobBytes, record.blob);
       },
+      /** §7.4: conditional on `revision`. A record that is gone or has moved on refuses with
+       *  the conflict brand; its `session_epochs` rows go with it (`on delete cascade`). */
+      async delete(sessionId, expectedRevision) {
+        const { rowCount } = await pool.query(
+          `delete from sessions where session_id = $1 and revision = $2`,
+          [sessionId, expectedRevision],
+        );
+        if (rowCount === 0)
+          throw conflictError(
+            `session store: session "${sessionId}" is gone or no longer at revision ${expectedRevision}`,
+          );
+      },
     },
     saves: {
       async get(saveId) {

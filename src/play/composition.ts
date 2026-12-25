@@ -7,6 +7,7 @@ import {
   type PortableCampaign,
   type PortableCampaignAttachment,
   type PortableManifest,
+  SESSION_PERSISTENCE_CONFLICT,
   type SessionPersistence,
   type StoredSaveRecord,
   type SessionStore,
@@ -54,6 +55,14 @@ export function localPersistence(): SessionPersistence {
       },
       async put(record) {
         sessions.set(record.sessionId, record);
+      },
+      async delete(id, expectedRevision) {
+        if (sessions.get(id)?.revision !== expectedRevision) {
+          const conflict = new Error(`session ${id} is gone or has moved on`);
+          conflict.name = SESSION_PERSISTENCE_CONFLICT;
+          throw conflict;
+        }
+        sessions.delete(id);
       },
     },
     saves: {

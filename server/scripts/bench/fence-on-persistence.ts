@@ -175,6 +175,8 @@ export default async function createPersistence(): Promise<SessionPersistence> {
         const row = await inner.sessions.get(uuid(sessionId));
         return row && { ...row, sessionId };
       },
+      delete: (sessionId, expectedRevision) =>
+        inner.sessions.delete(uuid(sessionId), expectedRevision),
     },
     saves: {
       async put(record) {

@@ -174,7 +174,7 @@ interface PlayerRouteProps {
   onNavigateLibrary?: () => void;
 }
 export default function PlayApp(props: PlayerRouteProps = {}) {
-  const { t } = useTranslation("play");
+  const { t, i18n } = useTranslation("play");
   const { apiUrl: configuredApiUrl } = useAccount();
   const [demo, setDemo] = useState<BrowserDemo>();
   const { locale: shellLocale } = useLocale();
@@ -220,9 +220,11 @@ export default function PlayApp(props: PlayerRouteProps = {}) {
           if (!response.ok) {
             const body = (await response.json().catch(() => undefined)) as
               { error?: { code?: string } } | undefined;
-            refreshError = `server refresh failed: ${response.status}${
-              body?.error?.code ? ` (${body.error.code})` : ""
-            }`;
+            refreshError = i18n.t("admin:serverRefreshFailed", {
+              detail: `${response.status}${
+                body?.error?.code ? ` (${body.error.code})` : ""
+              }`,
+            });
           }
         } catch (error) {
           refreshError = error instanceof Error ? error.message : String(error);

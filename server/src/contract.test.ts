@@ -3,8 +3,9 @@
  * (`@subzerodev/service-contract`, vendored in `vendor/` -- see issue #12/#13 for why:
  * nothing else would notice an operation renamed, dropped, or added on either side).
  *
- * `SERVED_STORE_METHODS` is exhaustive by construction: it types as
- * `Record<keyof SessionStore, true>`, so adding, removing, or renaming a `SessionStore`
+ * `SERVED_STORE_METHODS` is exhaustive by construction: it types as a `Record` of every
+ * `SessionStore` method but `deleteSession` (engine 0.20.0), which no route serves and the
+ * vendored contract predates, so adding, removing, or renaming a `SessionStore`
  * method is a compile error here unless this object is updated to match -- that is the
  * static half of "the operations the server serves." `routes/session.ts`'s
  * `registerSessionRoutes` forwards every one of these directly to `request.store.<name>()`
@@ -20,7 +21,10 @@ import type { SessionStore } from "@the-running-dev/game-engine";
 import { CONTRACT_OPERATIONS } from "../../shared/contract-operations.js";
 import { buildContractTable } from "./routes/contract-surface.js";
 
-const SERVED_STORE_METHODS: Record<keyof SessionStore, true> = {
+const SERVED_STORE_METHODS: Record<
+  Exclude<keyof SessionStore, "deleteSession">,
+  true
+> = {
   listCampaigns: true,
   getScene: true,
   getView: true,

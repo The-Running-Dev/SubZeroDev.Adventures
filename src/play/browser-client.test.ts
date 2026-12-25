@@ -95,6 +95,8 @@ function recordStoreCalls(store: BrowserDemo["store"]): {
       getStrings: (sessionId) => store.getStrings(sessionId),
       deleteSave: (profileId, saveId, expectedSavedAt) =>
         store.deleteSave(profileId, saveId, expectedSavedAt),
+      deleteSession: (sessionId, profileId) =>
+        store.deleteSession(sessionId, profileId),
       branchSession: (sessionId, atActionCount) =>
         store.branchSession(sessionId, atActionCount),
       createSession: (config) => {

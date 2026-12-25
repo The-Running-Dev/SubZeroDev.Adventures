@@ -589,6 +589,68 @@ describeIfDb("server API", () => {
     expect(stillAfterAction).toEqual(afterActionScene);
   });
 
+  it("erases one story's runs and saves for their owner only", async () => {
+    const play = async (cookie: string, campaignId: string) => {
+      const { sessionId } = await app
+        .inject({
+          method: "POST",
+          url: "/api/sessions",
+          headers: { cookie },
+          payload: { campaignId },
+        })
+        .then((r) => r.json() as { sessionId: string });
+      const { saveId } = await app
+        .inject({
+          method: "POST",
+          url: `/api/sessions/${sessionId}/save`,
+          headers: { cookie },
+        })
+        .then((r) => r.json() as { saveId: string });
+      // Loading a save makes a second run of the same story.
+      await app.inject({
+        method: "POST",
+        url: `/api/saves/${saveId}/load`,
+        headers: { cookie },
+      });
+    };
+    const owner = await guestCookie();
+    const other = await guestCookie();
+    await play(owner, "what-would-lucifer-do");
+    await play(owner, "bulgaria-bureaucracy");
+    await play(other, "what-would-lucifer-do");
+    const held = async (cookie: string) => {
+      const get = (url: string) =>
+        app.inject({ method: "GET", url, headers: { cookie } });
+      const { saves } = (await get("/api/saves")).json() as {
+        saves: { campaignId: string }[];
+      };
+      const { progress } = (await get("/api/progress")).json() as {
+        progress: { campaignId: string; sessionCount: number }[];
+      };
+      return {
+        saves: saves.map((s) => s.campaignId).sort(),
+        runs: Object.fromEntries(
+          progress.map((p) => [p.campaignId, p.sessionCount]),
+        ),
+      };
+    };
+    const before = await held(other);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await app.inject({
+        method: "DELETE",
+        url: "/api/campaigns/what-would-lucifer-do/progress",
+        headers: { cookie: owner },
+      });
+      expect(response.statusCode).toBe(200);
+    }
+
+    const after = await held(owner);
+    expect(after.saves).toEqual(["bulgaria-bureaucracy"]);
+    expect(Object.keys(after.runs)).toEqual(["bulgaria-bureaucracy"]);
+    expect(await held(other)).toEqual(before);
+  });
+
   it("lists and deletes a player's own saves through the store, not a bespoke query", async () => {
     const cookie = await guestCookie();
     const created = await app

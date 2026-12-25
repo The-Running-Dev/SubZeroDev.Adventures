@@ -102,6 +102,13 @@ export const resources = {
       badges_one: "{{count}} badge unlocked · View badges",
       badges_other: "{{count}} badges unlocked · View badges",
       viewProfile: "View your full profile",
+      deleteRuns: "Delete my runs",
+      deleteRunsWarning:
+        "This removes your progress and saved games for {{title}}. Offline games, badges and achievements stay. It can't be undone.",
+      deleteRunsConfirm: "Delete for good",
+      deleteRunsCancel: "Keep them",
+      deleteRunsBusy: "Deleting…",
+      deleteRunsFailed: "That didn't work. Try again.",
       network: "Across the network",
       networkBody:
         "Real activity across all players. Your personal record is shown separately.",
@@ -307,6 +314,13 @@ export const resources = {
       badges_one: "{{count}} отключен знак · Виж знаците",
       badges_other: "{{count}} отключени знака · Виж знаците",
       viewProfile: "Виж целия си профил",
+      deleteRuns: "Изтрий игрите ми",
+      deleteRunsWarning:
+        "Това премахва напредъка и записите ти за {{title}}. Офлайн игрите, значките и постиженията остават. Действието е необратимо.",
+      deleteRunsConfirm: "Изтрий завинаги",
+      deleteRunsCancel: "Запази ги",
+      deleteRunsBusy: "Изтриване…",
+      deleteRunsFailed: "Не се получи. Опитай отново.",
       network: "В цялата мрежа",
       networkBody:
         "Действителна активност на всички играчи. Личният ти отчет е показан отделно.",

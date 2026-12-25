@@ -189,6 +189,28 @@ describe("library home", () => {
       screen.queryByRole("button", { name: disk("Latest") }),
     ).not.toBeInTheDocument();
   });
+  it("deletes a story's runs only after the second press", async () => {
+    member = true;
+    const user = userEvent.setup();
+    render(<App apiUrl="https://api.test" />);
+    const deletes = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([, init]) => init?.method === "DELETE")
+        .map(([url]) => String(url));
+    const open = { name: "Delete my runs" };
+    await user.click(await screen.findByRole("button", open));
+    await user.click(screen.getByRole("button", { name: "Keep them" }));
+    expect(deletes()).toEqual([]);
+    await user.click(screen.getByRole("button", open));
+    await user.click(screen.getByRole("button", { name: "Delete for good" }));
+    await waitFor(() =>
+      expect(deletes()).toEqual([
+        "https://api.test/api/campaigns/First/progress",
+      ]),
+    );
+    expect(await screen.findByRole("button", open)).toBeVisible();
+  });
   it("opens the briefing of the disk the visitor selects, and only that one", async () => {
     const user = userEvent.setup();
     render(<App apiUrl="https://api.test" />);

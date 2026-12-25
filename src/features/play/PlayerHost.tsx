@@ -3,6 +3,7 @@ import { Link, matchPath, useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "../../app/ErrorBoundary";
 import { ResourceState } from "../../components/ResourceState";
+import { STORY_DELETED } from "./storyDeleted";
 
 const PlayApp = lazy(() => import("../../play/PlayApp"));
 
@@ -24,6 +25,15 @@ export function PlayerHost() {
     navigate("/");
   }, [navigate]);
   const leave = useCallback(() => navigate("/"), [navigate]);
+  // A hidden player keeps its run; drop it when that story's runs have just been deleted.
+  useEffect(() => {
+    const forget = (event: Event) => {
+      const deleted = (event as CustomEvent<string>).detail;
+      setRetained((current) => (current === deleted ? undefined : current));
+    };
+    window.addEventListener(STORY_DELETED, forget);
+    return () => window.removeEventListener(STORY_DELETED, forget);
+  }, []);
   if (!campaignId) return null;
   return (
     <>

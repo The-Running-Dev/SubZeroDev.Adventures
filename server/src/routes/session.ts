@@ -62,6 +62,19 @@ function attachStore(pool: Pool, cell: ContentCell) {
   };
 }
 
+/** Another request may have removed the same record first, which is the outcome asked for. */
+async function unlessGone(remove: () => Promise<unknown>): Promise<void> {
+  try {
+    await remove();
+  } catch (error) {
+    if (
+      !(error instanceof SessionStoreError) ||
+      (error.code !== "unknown_save" && error.code !== "unknown_session")
+    )
+      throw error;
+  }
+}
+
 export function registerSessionRoutes(
   app: FastifyInstance,
   pool: Pool,
@@ -257,6 +270,33 @@ export function registerSessionRoutes(
         saveId,
         expectedSavedAt,
       });
+      return { ok: true };
+    },
+  );
+
+  // A player erasing one story: every run and every save of it. Both go through the owned
+  // store, saves first, so a failure part-way leaves something to delete again. Badges and
+  // achievements are their own rows and stay.
+  app.delete(
+    "/api/campaigns/:campaignId/progress",
+    { preHandler: [auth, owned] },
+    async (request) => {
+      const { campaignId } = request.params as { campaignId: string };
+      const { playerId } = request.principal;
+      for (const save of await request.store.listSaves(playerId)) {
+        if (save.campaignId !== campaignId) continue;
+        await unlessGone(() =>
+          request.store.deleteSave(playerId, save.saveId, save.savedAt),
+        );
+      }
+      const { rows } = await pool.query<{ session_id: string }>(
+        `select session_id from sessions where profile_id = $1 and campaign_id = $2`,
+        [playerId, campaignId],
+      );
+      for (const row of rows)
+        await unlessGone(() =>
+          request.store.deleteSession(row.session_id, playerId),
+        );
       return { ok: true };
     },
   );

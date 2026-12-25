@@ -12,3 +12,13 @@ export const getBadges = (url?: string, signal?: AbortSignal) =>
     "/api/badges",
     { signal },
   );
+/** Removes every run and saved game of one story for the signed-in player. */
+export const deleteStoryProgress = (
+  url: string | undefined,
+  campaignId: string,
+) =>
+  request<{ ok: true }>(
+    url,
+    `/api/campaigns/${encodeURIComponent(campaignId)}/progress`,
+    { method: "DELETE" },
+  );

@@ -2,6 +2,10 @@ import { useMemo, useState } from "react";
 import { Link, useHref } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLibrary } from "./useLibrary";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAccount } from "../../app/providers/AccountProvider";
+import { deleteStoryProgress } from "../../api/progress";
+import { STORY_DELETED } from "../play/storyDeleted";
 import { useOnline } from "../../pwa/usePwa";
 import { useLocale } from "../../app/locale/useLocale";
 import { Panel } from "../../components/Panel";
@@ -242,6 +246,9 @@ export default function Library() {
                     <DossierBrief
                       campaign={campaign}
                       resumable={resumable.has(campaign.campaignId)}
+                      played={
+                        owned && (!!entry || resumable.has(campaign.campaignId))
+                      }
                       online={online}
                     />
                   )}
@@ -333,10 +340,13 @@ export default function Library() {
 function DossierBrief({
   campaign,
   resumable,
+  played,
   online,
 }: {
   campaign: BrowserCampaign;
   resumable: boolean;
+  /** There is something of this player's to delete. */
+  played: boolean;
   online: boolean;
 }) {
   const { t } = useTranslation("library");
@@ -373,9 +383,72 @@ function DossierBrief({
           </span>
         )}
       </div>
+      {played && online && (
+        <DeleteRuns key={campaign.campaignId} campaign={campaign} />
+      )}
       <p className="briefing-permalink">
         {tx("permalink")} <Link to={path}>{permalink}</Link>
       </p>
+    </div>
+  );
+}
+
+/** Two presses: the first says what will go, the second removes it. */
+function DeleteRuns({ campaign }: { campaign: BrowserCampaign }) {
+  const { t } = useTranslation("library");
+  const { apiUrl } = useAccount();
+  const queries = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => deleteStoryProgress(apiUrl, campaign.campaignId),
+    onSuccess: () => {
+      setAsking(false);
+      window.dispatchEvent(
+        new CustomEvent(STORY_DELETED, { detail: campaign.campaignId }),
+      );
+    },
+    // Also after a failure: part of the story may already be gone.
+    onSettled: () =>
+      queries.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "private" &&
+          ["progress", "saves", "badges"].includes(String(query.queryKey[4])),
+      }),
+  });
+  if (!asking)
+    return (
+      <div className="briefing-actions">
+        <button
+          type="button"
+          className="cabinet-button quiet"
+          onClick={() => setAsking(true)}
+        >
+          {t("deleteRuns")}
+        </button>
+      </div>
+    );
+  return (
+    <div role="group" aria-label={t("deleteRuns")}>
+      <p>{t("deleteRunsWarning", { title: campaign.title })}</p>
+      {remove.isError && <p role="alert">{t("deleteRunsFailed")}</p>}
+      <div className="briefing-actions">
+        <button
+          type="button"
+          className="cabinet-button"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate()}
+        >
+          {t(remove.isPending ? "deleteRunsBusy" : "deleteRunsConfirm")}
+        </button>
+        <button
+          type="button"
+          className="cabinet-button quiet"
+          disabled={remove.isPending}
+          onClick={() => setAsking(false)}
+        >
+          {t("deleteRunsCancel")}
+        </button>
+      </div>
     </div>
   );
 }

@@ -52,3 +52,6 @@ deploy/*.tfvars.json
 # The stack's plain settings, applied by .github/workflows/settings.yml. Never put a secret here.
 !deploy/production.tfvars.json
 translation-eval-out/
+
+# scripts/pilot-invite.mjs
+pilot-out/

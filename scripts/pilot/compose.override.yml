@@ -1,0 +1,25 @@
+# Added to Platform's identity-provider Compose file by scripts/pilot-invite.mjs. Local only.
+services:
+  # Adventures sends its confirmation mail to the same catcher Keycloak uses, and requires
+  # STARTTLS. Keycloak keeps sending in the clear.
+  mail:
+    environment:
+      MP_SMTP_TLS_CERT: /pilot-tls/tls.crt
+      MP_SMTP_TLS_KEY: /pilot-tls/tls.key
+    volumes:
+      - "${PILOT_TLS_DIR:?set by scripts/pilot-invite.mjs}:/pilot-tls:ro"
+    ports:
+      - "127.0.0.1:1025:1025"
+  adventures-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: adventures
+      POSTGRES_PASSWORD: adventures
+      POSTGRES_DB: adventures
+    ports:
+      - "127.0.0.1:5435:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adventures"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

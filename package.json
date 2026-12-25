@@ -23,7 +23,8 @@
     "typecheck": "tsc -b",
     "sync:campaigns": "node scripts/sync-campaigns.mjs",
     "test:pwa": "node scripts/test-pwa.mjs",
-    "test:offline": "node scripts/test-offline.mjs"
+    "test:offline": "node scripts/test-offline.mjs",
+    "pilot:invite": "node scripts/pilot-invite.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.103.1",

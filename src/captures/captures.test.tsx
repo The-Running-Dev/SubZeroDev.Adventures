@@ -197,6 +197,10 @@ it("lists, downloads and deletes the player's own reports", async () => {
   let rows: CaptureSummary[] = [summary, second];
   const fetchMock = stub((path, init) => {
     const method = init?.method ?? "GET";
+    if (path === "/api/campaigns")
+      return Response.json({
+        campaigns: [{ campaignId: "bureaucracy", title: "The Bureaucracy" }],
+      });
     if (path === "/api/captures/consent")
       return Response.json({ faultCapture: false, consentedAt: null });
     if (path === "/api/captures" && method === "GET")
@@ -227,6 +231,8 @@ it("lists, downloads and deletes the player's own reports", async () => {
   render(<MyCaptures apiUrl={apiUrl} />);
   const table = await screen.findByRole("table");
   await within(table).findByText("Automatic");
+  // The campaign's title, and the id only when the catalog has no such campaign.
+  expect(await within(table).findAllByText("The Bureaucracy")).toHaveLength(2);
   expect(within(table).getAllByRole("row")).toHaveLength(3);
 
   fireEvent.click(

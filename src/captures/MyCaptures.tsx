@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useCampaigns } from "../api/queries";
 import { IconButton } from "../components/IconButton";
 import { ResourceState } from "../components/ResourceState";
 import { useLocale } from "../app/locale/useLocale";
@@ -47,7 +48,9 @@ export function MyCaptures({ apiUrl }: { apiUrl?: string }) {
               onRetry={() => void query.refetch()}
             />
           )}
-          {!query.isPending && !query.isError && <CaptureList {...model} />}
+          {!query.isPending && !query.isError && (
+            <CaptureList apiUrl={apiUrl} {...model} />
+          )}
         </>
       )}
     </section>
@@ -109,6 +112,7 @@ function FaultConsent({
 }
 
 function CaptureList({
+  apiUrl,
   online,
   captures,
   busyId,
@@ -118,9 +122,14 @@ function CaptureList({
   deletingAll,
   deleteAllError,
   handleDeleteAll,
-}: ReturnType<typeof useMyCaptures>) {
+}: ReturnType<typeof useMyCaptures> & { apiUrl?: string }) {
   const { t } = useTranslation("captures");
   const { date } = useLocale();
+  const catalog = useCampaigns(apiUrl);
+  // A retired or unlisted campaign has no entry, so its id stands in.
+  const titleOf = (campaignId: string) =>
+    catalog.data?.campaigns.find((c) => c.campaignId === campaignId)?.title ??
+    campaignId;
   return (
     <section className="admin-block" aria-labelledby="capture-list-title">
       <h2 className="admin-heading" id="capture-list-title">
@@ -141,7 +150,7 @@ function CaptureList({
             {captures.map((capture) => (
               <tr key={capture.captureId}>
                 <td>{date(capture.createdAt)}</td>
-                <td>{capture.campaignId}</td>
+                <td>{titleOf(capture.campaignId)}</td>
                 <td>{t(`triggers.${capture.trigger}`)}</td>
                 <td>{date(capture.expiresAt)}</td>
                 <td>

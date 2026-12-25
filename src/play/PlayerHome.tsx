@@ -33,6 +33,7 @@ export function PlayerHome({
   badges,
   records,
   catalog,
+  titleCatalog = catalog,
   settings,
   setPublic,
 }: {
@@ -41,6 +42,8 @@ export function PlayerHome({
   badges: readonly Badge[];
   records: PersonnelRecords | null;
   catalog: readonly BrowserCampaign[];
+  /** Where a record's title is looked up: also the hidden campaigns `catalog` leaves out. */
+  titleCatalog?: readonly BrowserCampaign[];
   settings: ProfileSettings;
   setPublic: (next: boolean) => Promise<void>;
 }) {
@@ -61,7 +64,7 @@ export function PlayerHome({
 
   function findCampaignTitle(campaignId: string): string {
     return (
-      catalog.find((c) => c.campaignId === campaignId)?.title ?? campaignId
+      titleCatalog.find((c) => c.campaignId === campaignId)?.title ?? campaignId
     );
   }
 

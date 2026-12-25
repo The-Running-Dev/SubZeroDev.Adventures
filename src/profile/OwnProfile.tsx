@@ -61,6 +61,7 @@ export function OwnProfile({ apiUrl }: { apiUrl?: string }) {
             badges={badges.data?.badges ?? []}
             records={badges.data?.records ?? null}
             catalog={catalog.data?.campaigns.filter((c) => !c.hidden) ?? []}
+            titleCatalog={catalog.data?.campaigns}
             settings={profile.settings}
             setPublic={profile.setPublic}
           />

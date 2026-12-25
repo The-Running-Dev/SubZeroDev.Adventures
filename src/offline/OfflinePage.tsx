@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import type { BrowserCampaign } from "../play/composition";
 import { getCampaigns } from "../api/campaigns";
 import { ApiError, request } from "../api/client";
 import { ResourceState } from "../components/ResourceState";
@@ -9,7 +10,11 @@ import { SceneRegion } from "../features/play/SceneRegion";
 import { ActionDeck } from "../features/play/ActionDeck";
 import { usePlayerShell } from "../app/playerShell";
 import { useLocale } from "../app/locale/useLocale";
-import { presentState, useSidecar } from "../play/localize";
+import {
+  presentState,
+  useSidecar,
+  useLocalizedCatalog,
+} from "../play/localize";
 import type { PlayState } from "../play/browser-client";
 import { useTheme } from "../app/providers/ThemeProvider";
 import { useOfflineShellReady } from "./shell";
@@ -50,6 +55,35 @@ export default function OfflinePage() {
     <OfflineContent key={identity.scope} {...identity} scope={identity.scope} />
   );
 }
+/**
+ * The titles of what is stored on this device, in the shell's language. A stored download
+ * keeps the publisher's English; its sidecar translates it like any other catalog entry.
+ */
+function useDownloadTitles(
+  downloads: readonly SavedDownload[],
+  runs: readonly LocalRun[],
+  locale: string,
+): (download: SavedDownload) => string {
+  const entries = useMemo(
+    () =>
+      [...downloads, ...runs.map((run) => run.download)].map(
+        ({ bundle: { portable } }) =>
+          ({
+            ...portable.catalog,
+            campaignId: portable.campaign.id,
+            version: portable.campaign.version,
+          }) as BrowserCampaign,
+      ),
+    [downloads, runs],
+  );
+  const shown = useLocalizedCatalog(entries, locale);
+  return ({ bundle: { portable } }) =>
+    shown?.find(
+      (c) =>
+        c.campaignId === portable.campaign.id &&
+        c.version === portable.campaign.version,
+    )?.title ?? portable.catalog.title;
+}
 function OfflineContent({
   scope,
   member,
@@ -78,11 +112,12 @@ function OfflineContent({
     useState<{ localRunId: string; blob: string }[]>();
   const region = useRef<HTMLElement>(null);
   const active = runs.find((run) => run.id === runId);
+  const { locale } = useLocale();
+  const titleOf = useDownloadTitles(downloads, runs, locale);
   usePlayerShell({
     active: Boolean(active),
-    title: active?.download.bundle.portable.catalog.title,
+    title: active && titleOf(active.download),
   });
-  const { locale } = useLocale();
   /** The recovered frame in the shape the online player presents, so offline play reads the same. */
   const frameState = useMemo<PlayState | undefined>(
     () =>
@@ -127,6 +162,7 @@ function OfflineContent({
     queryFn: ({ signal }) => getCampaigns(apiUrl, signal),
     enabled: online && Boolean(apiUrl),
   });
+  const available = useLocalizedCatalog(catalog.data?.campaigns, locale);
   async function refresh() {
     const [d, r] = await Promise.all([
       records<SavedDownload>("downloads", scope),
@@ -216,7 +252,7 @@ function OfflineContent({
       aria-labelledby="offline-title"
     >
       <h1 id="offline-title">
-        {active ? active.download.bundle.portable.catalog.title : t("title")}
+        {active ? titleOf(active.download) : t("title")}
       </h1>
       {!active && <p>{t("intro")}</p>}
       <details className="offline-policy" open={!active}>
@@ -338,7 +374,7 @@ function OfflineContent({
           <div className="offline-grid">
             {downloads.map((download) => (
               <article key={download.key}>
-                <h3>{download.bundle.portable.catalog.title}</h3>
+                <h3>{titleOf(download)}</h3>
                 <p>{t(shellReady ? "ready" : "needsSetup")}</p>
                 <div className="offline-controls">
                   <button
@@ -371,7 +407,7 @@ function OfflineContent({
             {runs.map((run) => (
               <li key={run.id}>
                 <Link to={`/offline/${run.id}`}>
-                  {run.download.bundle.portable.catalog.title} — {t("resume")}
+                  {titleOf(run.download)} — {t("resume")}
                 </Link>
               </li>
             ))}
@@ -388,8 +424,8 @@ function OfflineContent({
                 />
               )}
               <div className="offline-grid">
-                {catalog.data?.campaigns
-                  .filter(
+                {available
+                  ?.filter(
                     (c) => !c.hidden || c.campaignId === checkpointCampaign,
                   )
                   .map((c) => (

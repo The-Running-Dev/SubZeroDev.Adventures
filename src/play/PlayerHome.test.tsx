@@ -55,6 +55,39 @@ function renderHome(
 }
 
 describe("PlayerHome", () => {
+  it("names a record of a hidden campaign by its title, not its id", () => {
+    const hidden = {
+      campaignId: "tutorial",
+      title: "Getting Started",
+      hidden: true,
+    } as BrowserCampaign;
+    render(
+      <PlayerHome
+        identity={identity}
+        progress={progress}
+        badges={[]}
+        records={{
+          longestRun: 3,
+          longestStreak: 1,
+          mostMovesInADay: 3,
+          favoriteDisk: { campaignId: "tutorial", sessions: 2 },
+          mostRejectedMoves: 0,
+          fastestEnding: null,
+          rarestEnding: null,
+          completionRate: 0,
+          attemptEfficiency: 0,
+        }}
+        catalog={[]}
+        titleCatalog={[hidden]}
+        settings={privateSettings}
+        setPublic={() => Promise.resolve()}
+      />,
+    );
+
+    expect(screen.getByText(/Getting Started/)).toBeVisible();
+    expect(screen.queryByText(/tutorial/)).toBeNull();
+  });
+
   it("renders every known badge, earned or not", () => {
     renderHome();
 

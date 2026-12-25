@@ -88,6 +88,44 @@ Acceptance
    outcomes, the operation ID Adventures stored, and the save and sign-in results. Keep credentials, cookies, action links, and recovery codes
    out of shared evidence.
 
+### Running the pilot
+
+```bash
+npm ci && npm ci --prefix server
+VITE_API_URL=http://localhost:8787 npm run build && npm run build --prefix server
+PLATFORM_DIR=../SubZeroDev.Platform npm run pilot:invite
+```
+
+It needs Docker, Node 24, `openssl`, a SubZeroDev.Platform checkout, Playwright's Chromium (or
+`PILOT_CHROMIUM` naming one), and ports 1025, 5173, 5434, 5435, 8025, 8180, 8443, 8787, 8790,
+9180 and 53682 free. It uses its own Compose project, `adventures-invite-pilot`, and removes it
+when it ends (`PILOT_KEEP=1` keeps it). `pilot-out/report.json` records the revisions, each step
+and the operation ID, with no credential, link or code.
+
+Three things differ from production. Adventures accepts only an https issuer, so Keycloak sits
+behind a local TLS proxy with a certificate made for the run. The mail catcher offers STARTTLS
+with the same certificate, because Adventures requires it. The passkeys come from Chromium's
+virtual authenticator, so the run says nothing about real devices. The Game CLI check signs in
+through the `game-cli` Keycloak client; it does not run a Game CLI program.
+
+### Recorded result, 2026-12-25
+
+Passed on Adventures `e70a404`, engine `13ee85e`, Platform `385930e` (Node 22.24.0).
+
+| Check                          | Result                                                                              |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| Confirmation mail              | Delivered; the request reached the queue only after the link was opened             |
+| Second admin                   | Refused the queue with 403                                                          |
+| Approval                       | One click, **Invited**, operation `r-d0e44fe0a5824f55f170c793`                      |
+| Enrolment mail                 | Delivered with the username and the setup link, **without an Adventures home link** |
+| Sign-in in the guest's browser | Passkey and recovery codes created; same player ID, same save, same scene           |
+| `game-cli` sign-in             | Same Keycloak subject                                                               |
+| Intake off                     | A guest still plays; the owner still reads the queue                                |
+
+The missing home link is Slice 1's first acceptance criterion, and the email theme is in
+SubZeroDev.Platform. Until it lands, the confirmation page is what tells the requester to return
+to the browser they played in.
+
 ## Production activation
 
 [Platform #429](https://github.com/The-Running-Dev/SubZeroDev.Platform/issues/429) tracks the
